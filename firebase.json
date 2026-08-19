@@ -1,0 +1,17 @@
+{
+  "hosting": {
+    "site": "vehicle-fuel-efficiency-89f11",
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

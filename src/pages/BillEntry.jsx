@@ -1,0 +1,218 @@
+import { useState, useEffect } from 'react';
+import { db } from '../firebase';
+import { collection, addDoc, getDocs, query, where } from 'firebase/firestore';
+import { useAuth } from '../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { Receipt, CheckCircle, Camera } from 'lucide-react';
+
+export default function BillEntry() {
+  const { currentUser } = useAuth();
+  const navigate = useNavigate();
+  const [vehicles, setVehicles] = useState([]);
+  
+  // Default datetime to current local time, formatted for datetime-local input
+  const defaultDate = new Date();
+  const defaultDateString = new Date(defaultDate.getTime() - (defaultDate.getTimezoneOffset() * 60000)).toISOString().slice(0, 16);
+
+  const [formData, setFormData] = useState({
+    vehicleId: '',
+    datetime: defaultDateString,
+    liters: '',
+    cost: '',
+    totalDistance: '',
+    paymentMethod: 'Cash',
+  });
+  
+  const [receiptUrl, setReceiptUrl] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    async function fetchVehicles() {
+      if (!currentUser) return;
+      try {
+        const vQuery = query(collection(db, 'vehicles'), where('userId', '==', currentUser.uid));
+        const querySnapshot = await getDocs(vQuery);
+        const vehicleData = querySnapshot.docs.map(doc => ({
+          id: doc.id,
+          ...doc.data()
+        }));
+        setVehicles(vehicleData);
+        if (vehicleData.length > 0) {
+          setFormData(prev => ({ ...prev, vehicleId: vehicleData[0].id }));
+        }
+      } catch (err) {
+        console.error("Error fetching vehicles:", err);
+      }
+    }
+    fetchVehicles();
+  }, []);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    
+    try {
+      await addDoc(collection(db, 'bills'), {
+        userId: currentUser.uid,
+        vehicleId: formData.vehicleId,
+        datetime: formData.datetime,
+        liters: parseFloat(formData.liters),
+        cost: parseFloat(formData.cost),
+        totalDistance: parseFloat(formData.totalDistance),
+        paymentMethod: formData.paymentMethod,
+        receiptUrl: receiptUrl || null,
+        createdAt: new Date().toISOString()
+      });
+
+      setSuccess(true);
+      setTimeout(() => {
+        navigate('/history');
+      }, 2000);
+    } catch (err) {
+      setError('Failed to save bill. Please try again.');
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (success) {
+    return (
+      <div className="container animate-fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '50vh' }}>
+        <CheckCircle size={64} color="var(--accent)" style={{ marginBottom: '1rem' }} />
+        <h2>Bill saved successfully!</h2>
+        <p>Redirecting to history...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container animate-fade-in">
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '2rem' }}>
+        <Receipt size={32} color="var(--primary)" />
+        <h2 style={{ margin: 0 }}>Add New Bill</h2>
+      </div>
+
+      <div className="glass-panel" style={{ maxWidth: '600px', margin: '0 auto' }}>
+        {error && <div style={{ color: 'var(--danger)', marginBottom: '1rem' }}>{error}</div>}
+        
+        <form onSubmit={handleSubmit}>
+          <div className="form-group">
+            <label className="form-label">Vehicle</label>
+            <select 
+              name="vehicleId" 
+              value={formData.vehicleId} 
+              onChange={handleInputChange} 
+              className="form-input" 
+              required
+            >
+              {vehicles.length === 0 && <option value="">Loading vehicles...</option>}
+              {vehicles.map(v => (
+                <option key={v.id} value={v.id}>{v.name} ({v.model})</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Date and Time</label>
+            <input 
+              type="datetime-local" 
+              name="datetime" 
+              value={formData.datetime} 
+              onChange={handleInputChange} 
+              className="form-input"
+              required
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="form-group">
+              <label className="form-label">Fuel (Liters)</label>
+              <input 
+                type="number" 
+                step="0.01"
+                name="liters" 
+                value={formData.liters} 
+                onChange={handleInputChange} 
+                className="form-input"
+                placeholder="e.g. 25.5"
+                required
+              />
+            </div>
+            
+            <div className="form-group">
+              <label className="form-label">Cost</label>
+              <input 
+                type="number" 
+                name="cost" 
+                value={formData.cost} 
+                onChange={handleInputChange} 
+                className="form-input"
+                placeholder="Total amount"
+                required
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="form-group">
+              <label className="form-label">Odometer Reading (Distance)</label>
+              <input 
+                type="number" 
+                name="totalDistance" 
+                value={formData.totalDistance} 
+                onChange={handleInputChange} 
+                className="form-input"
+                placeholder="e.g. 50500"
+                required
+              />
+            </div>
+            
+            <div className="form-group">
+              <label className="form-label">Payment Method</label>
+              <select 
+                name="paymentMethod" 
+                value={formData.paymentMethod} 
+                onChange={handleInputChange} 
+                className="form-input"
+              >
+                <option value="Cash">Cash</option>
+                <option value="Credit Card">Credit Card</option>
+                <option value="Debit Card">Debit Card</option>
+                <option value="Mobile Pay">Mobile Pay</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group" style={{ marginTop: '1rem' }}>
+            <label className="form-label">Receipt Image URL (Optional)</label>
+            <input 
+              type="url" 
+              className="form-input" 
+              placeholder="e.g. https://..."
+              value={receiptUrl}
+              onChange={(e) => setReceiptUrl(e.target.value)}
+            />
+          </div>
+
+          <button 
+            type="submit" 
+            className="btn btn-primary" 
+            style={{ width: '100%', marginTop: '1rem' }}
+            disabled={loading}
+          >
+            {loading ? 'Saving...' : 'Save Bill'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
