@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, getDocs, addDoc, deleteDoc, doc, query, where, orderBy } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
-import { Car, TrendingUp, DollarSign, Trash2 } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { Car, TrendingUp, DollarSign, Trash2, Activity } from 'lucide-react';
+import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts';
 
 export default function Dashboard() {
   const { currentUser } = useAuth();
@@ -83,24 +83,51 @@ export default function Dashboard() {
     ? bills 
     : bills.filter(b => b.vehicleId === selectedVehicleId);
 
-  // Group by month
+  // Group by month and calculate Fuel Economy
   const monthlyDataMap = {};
-  filteredBills.forEach(bill => {
-    const month = new Date(bill.datetime).toLocaleString('default', { month: 'short', year: 'numeric' });
-    if (!monthlyDataMap[month]) {
-      monthlyDataMap[month] = { month, cost: 0, liters: 0, distance: 0, count: 0 };
-    }
-    monthlyDataMap[month].cost += bill.cost || 0;
-    monthlyDataMap[month].liters += bill.liters || 0;
-    
-    // For distance, a simple sum of distances between fillings or just tracking total distance per month is complex.
-    // For this basic version, we will just sum the recorded distance or we can skip distance aggregation if it's odometer.
-    // Assuming 'totalDistance' is an odometer reading, we need to find the diff. 
-    // This requires sorting by date and finding diffs.
-    monthlyDataMap[month].count += 1;
+  
+  // To calculate distance accurately, group by vehicle first and sort by date ascending
+  const billsByVehicle = {};
+  filteredBills.forEach(b => {
+    if (!billsByVehicle[b.vehicleId]) billsByVehicle[b.vehicleId] = [];
+    billsByVehicle[b.vehicleId].push(b);
   });
 
-  const chartData = Object.values(monthlyDataMap).reverse();
+  Object.values(billsByVehicle).forEach(vehicleBills => {
+    // Ensure sorted ascending by datetime
+    vehicleBills.sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+    
+    let previousOdometer = null;
+    vehicleBills.forEach(bill => {
+      const month = new Date(bill.datetime).toLocaleString('default', { month: 'short', year: 'numeric' });
+      if (!monthlyDataMap[month]) {
+        monthlyDataMap[month] = { month, cost: 0, liters: 0, distanceDriven: 0, validLitersForKml: 0 };
+      }
+      
+      monthlyDataMap[month].cost += bill.cost || 0;
+      monthlyDataMap[month].liters += bill.liters || 0;
+      
+      const currentOdometer = bill.totalDistance;
+      if (previousOdometer !== null && currentOdometer > previousOdometer) {
+        const distance = currentOdometer - previousOdometer;
+        monthlyDataMap[month].distanceDriven += distance;
+        monthlyDataMap[month].validLitersForKml += bill.liters || 0;
+      }
+      previousOdometer = currentOdometer;
+    });
+  });
+
+  // Convert to array and calculate final Km/l per month
+  const chartData = Object.values(monthlyDataMap).map(data => {
+    let kml = 0;
+    if (data.validLitersForKml > 0) {
+      kml = data.distanceDriven / data.validLitersForKml;
+    }
+    return { ...data, kml: parseFloat(kml.toFixed(2)) };
+  });
+
+  // Sort chart data chronologically
+  chartData.sort((a, b) => new Date(`1 ${a.month}`) - new Date(`1 ${b.month}`));
 
   // Summary stats
   const totalCost = chartData.reduce((sum, data) => sum + data.cost, 0);
@@ -207,30 +234,71 @@ export default function Dashboard() {
             <h3 style={{ margin: 0 }}>{totalLiters.toFixed(2)} L</h3>
           </div>
         </div>
+        
+        <div className="glass-panel" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <div style={{ padding: '1rem', background: 'rgba(168, 85, 247, 0.2)', borderRadius: '12px' }}>
+            <Activity size={24} color="#a855f7" />
+          </div>
+          <div>
+            <p style={{ margin: 0, fontSize: '0.875rem' }}>Avg Economy</p>
+            <h3 style={{ margin: 0 }}>
+              {chartData.reduce((sum, d) => sum + d.distanceDriven, 0) > 0 && chartData.reduce((sum, d) => sum + d.validLitersForKml, 0) > 0
+                ? (chartData.reduce((sum, d) => sum + d.distanceDriven, 0) / chartData.reduce((sum, d) => sum + d.validLitersForKml, 0)).toFixed(2)
+                : '0.00'} Km/L
+            </h3>
+          </div>
+        </div>
       </div>
 
-      <div className="glass-panel">
-        <h3 style={{ marginBottom: '1.5rem' }}>Monthly Cost Overview</h3>
-        {chartData.length > 0 ? (
-          <div style={{ height: '300px' }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-border)" vertical={false} />
-                <XAxis dataKey="month" stroke="var(--text-secondary)" />
-                <YAxis stroke="var(--text-secondary)" />
-                <Tooltip 
-                  contentStyle={{ background: 'var(--surface-color)', border: '1px solid var(--surface-border)', borderRadius: '8px' }}
-                  itemStyle={{ color: 'var(--text-primary)' }}
-                />
-                <Bar dataKey="cost" fill="var(--primary)" radius={[4, 4, 0, 0]} name="Cost ($)" />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        ) : (
-          <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
-            No bill data available yet. Add a bill to see charts!
-          </div>
-        )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.5rem' }}>
+        <div className="glass-panel">
+          <h3 style={{ marginBottom: '1.5rem' }}>Monthly Cost Overview</h3>
+          {chartData.length > 0 ? (
+            <div style={{ height: '300px' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-border)" vertical={false} />
+                  <XAxis dataKey="month" stroke="var(--text-secondary)" />
+                  <YAxis stroke="var(--text-secondary)" />
+                  <Tooltip 
+                    contentStyle={{ background: 'var(--surface-color)', border: '1px solid var(--surface-border)', borderRadius: '8px' }}
+                    itemStyle={{ color: 'var(--text-primary)' }}
+                  />
+                  <Bar dataKey="cost" fill="var(--primary)" radius={[4, 4, 0, 0]} name="Cost ($)" />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
+              No bill data available yet. Add a bill to see charts!
+            </div>
+          )}
+        </div>
+
+        <div className="glass-panel">
+          <h3 style={{ marginBottom: '1.5rem' }}>Fuel Economy (Km/L)</h3>
+          {chartData.length > 0 ? (
+            <div style={{ height: '300px' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-border)" vertical={false} />
+                  <XAxis dataKey="month" stroke="var(--text-secondary)" />
+                  <YAxis stroke="var(--text-secondary)" />
+                  <Tooltip 
+                    contentStyle={{ background: 'var(--surface-color)', border: '1px solid var(--surface-border)', borderRadius: '8px' }}
+                    itemStyle={{ color: 'var(--text-primary)' }}
+                  />
+                  <Legend />
+                  <Line type="monotone" dataKey="kml" stroke="#a855f7" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} name="Km/L" />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)' }}>
+              No bill data available yet. Add multiple bills to calculate economy!
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
