@@ -97,7 +97,9 @@ export default function Dashboard() {
     // Ensure sorted ascending by datetime
     vehicleBills.sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
     
-    let previousOdometer = null;
+    let lastFullTankOdometer = null;
+    let accumulatedLiters = 0;
+
     vehicleBills.forEach(bill => {
       const month = new Date(bill.datetime).toLocaleString('default', { month: 'short', year: 'numeric' });
       if (!monthlyDataMap[month]) {
@@ -108,12 +110,22 @@ export default function Dashboard() {
       monthlyDataMap[month].liters += bill.liters || 0;
       
       const currentOdometer = bill.totalDistance;
-      if (previousOdometer !== null && currentOdometer > previousOdometer) {
-        const distance = currentOdometer - previousOdometer;
-        monthlyDataMap[month].distanceDriven += distance;
-        monthlyDataMap[month].validLitersForKml += bill.liters || 0;
+      const isFullTank = bill.isFullTank === undefined ? true : bill.isFullTank;
+
+      if (isFullTank) {
+        if (lastFullTankOdometer !== null && currentOdometer > lastFullTankOdometer) {
+          accumulatedLiters += bill.liters || 0;
+          const distance = currentOdometer - lastFullTankOdometer;
+          monthlyDataMap[month].distanceDriven += distance;
+          monthlyDataMap[month].validLitersForKml += accumulatedLiters;
+        }
+        lastFullTankOdometer = currentOdometer;
+        accumulatedLiters = 0;
+      } else {
+        if (lastFullTankOdometer !== null && currentOdometer > lastFullTankOdometer) {
+          accumulatedLiters += bill.liters || 0;
+        }
       }
-      previousOdometer = currentOdometer;
     });
   });
 

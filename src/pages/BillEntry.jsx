@@ -21,6 +21,7 @@ export default function BillEntry() {
     cost: '',
     totalDistance: '',
     paymentMethod: 'Cash',
+    isFullTank: true,
   });
   
   const [receiptUrl, setReceiptUrl] = useState('');
@@ -50,8 +51,11 @@ export default function BillEntry() {
   }, []);
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({ 
+      ...prev, 
+      [name]: type === 'checkbox' ? checked : value 
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -68,6 +72,7 @@ export default function BillEntry() {
         cost: parseFloat(formData.cost),
         totalDistance: parseFloat(formData.totalDistance),
         paymentMethod: formData.paymentMethod,
+        isFullTank: formData.isFullTank,
         receiptUrl: receiptUrl || null,
         createdAt: new Date().toISOString()
       });
@@ -189,6 +194,20 @@ export default function BillEntry() {
                 <option value="Debit Card">Debit Card</option>
                 <option value="Mobile Pay">Mobile Pay</option>
               </select>
+            </div>
+            
+            <div className="form-group" style={{ display: 'flex', alignItems: 'center', marginTop: '1.5rem' }}>
+              <input
+                type="checkbox"
+                id="isFullTank"
+                name="isFullTank"
+                checked={formData.isFullTank}
+                onChange={handleInputChange}
+                style={{ marginRight: '0.5rem', width: '20px', height: '20px', cursor: 'pointer' }}
+              />
+              <label htmlFor="isFullTank" className="form-label" style={{ marginBottom: 0, cursor: 'pointer' }}>
+                Full Tank Fill-up
+              </label>
             </div>
           </div>
 
