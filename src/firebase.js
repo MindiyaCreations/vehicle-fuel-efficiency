@@ -4,6 +4,7 @@ import {
   browserLocalPersistence, 
   indexedDBLocalPersistence, 
   browserSessionPersistence, 
+  browserPopupRedirectResolver,
   GoogleAuthProvider 
 } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
@@ -19,15 +20,18 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
-// Use browserLocalPersistence (localStorage) as primary persistence with fallbacks.
-// This prevents "Database is closing/hidden" IndexedDB errors when popup windows take focus.
+// Use browserLocalPersistence as primary persistence with fallbacks,
+// and supply browserPopupRedirectResolver required for signInWithPopup / redirect flows.
 export const auth = initializeAuth(app, {
-  persistence: [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence]
+  persistence: [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence],
+  popupRedirectResolver: browserPopupRedirectResolver
 });
 
+export { browserPopupRedirectResolver };
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({
   prompt: 'select_account'
 });
 export const db = getFirestore(app);
+
 

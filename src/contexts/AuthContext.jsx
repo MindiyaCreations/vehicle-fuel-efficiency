@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
-import { auth, googleProvider, db } from '../firebase';
+import { auth, googleProvider, db, browserPopupRedirectResolver } from '../firebase';
 import { 
   doc, 
   getDoc, 
@@ -26,20 +26,20 @@ export function AuthProvider({ children }) {
 
   async function signInWithGoogle() {
     try {
-      return await signInWithPopup(auth, googleProvider);
+      return await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
     } catch (err) {
       // If IndexedDB or transient browser database closing occurs during popup focus loss, retry once
       if (err?.message && (err.message.includes('Database is closing') || err.message.includes('closing/hidden'))) {
         console.warn("Storage temporarily suspended during popup focus change. Retrying sign-in...", err);
         await new Promise((resolve) => setTimeout(resolve, 500));
-        return await signInWithPopup(auth, googleProvider);
+        return await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
       }
       throw err;
     }
   }
 
   function signInWithGoogleRedirect() {
-    return signInWithRedirect(auth, googleProvider);
+    return signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
   }
 
   function logout() {

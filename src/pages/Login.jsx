@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { Fuel, AlertTriangle, ArrowRight, RefreshCw } from 'lucide-react';
 import { getRedirectResult } from 'firebase/auth';
-import { auth } from '../firebase';
+import { auth, browserPopupRedirectResolver } from '../firebase';
 
 export default function Login() {
   const { signInWithGoogle, signInWithGoogleRedirect, currentUser } = useAuth();
@@ -21,7 +21,7 @@ export default function Login() {
   // Handle return from redirect sign-in if used
   useEffect(() => {
     let isMounted = true;
-    getRedirectResult(auth)
+    getRedirectResult(auth, browserPopupRedirectResolver)
       .then((result) => {
         if (result?.user && isMounted) {
           navigate('/');
@@ -36,7 +36,8 @@ export default function Login() {
           if (
             msg.includes('Database is closing') || 
             msg.includes('closing/hidden') || 
-            err?.code === 'auth/null-user'
+            err?.code === 'auth/null-user' ||
+            err?.code === 'auth/argument-error'
           ) {
             // Silently ignore benign mount-time storage quirks when not returning from redirect
             return;
