@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
+import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
 import { auth, googleProvider, db } from '../firebase';
 import { 
   doc, 
@@ -26,6 +26,10 @@ export function AuthProvider({ children }) {
 
   function signInWithGoogle() {
     return signInWithPopup(auth, googleProvider);
+  }
+
+  function signInWithGoogleRedirect() {
+    return signInWithRedirect(auth, googleProvider);
   }
 
   function logout() {
@@ -251,6 +255,7 @@ export function AuthProvider({ children }) {
     familyId: currentUserData?.familyId || currentUser?.uid || null,
     familyMembers: familyMembers.length > 0 ? familyMembers : (currentUser ? [currentUser.uid] : []),
     signInWithGoogle,
+    signInWithGoogleRedirect,
     logout,
     joinFamily,
     leaveFamily
