@@ -29,7 +29,18 @@ export default function Login() {
       })
       .catch((err) => {
         if (isMounted) {
-          console.error("Redirect sign-in error:", err);
+          console.error("Redirect sign-in check:", err);
+          // Only show user-facing error if it's not a benign/uninitiated redirect error
+          // or a transient database closure when no redirect was actually pending
+          const msg = err?.message || '';
+          if (
+            msg.includes('Database is closing') || 
+            msg.includes('closing/hidden') || 
+            err?.code === 'auth/null-user'
+          ) {
+            // Silently ignore benign mount-time storage quirks when not returning from redirect
+            return;
+          }
           setError(getAuthErrorMessage(err));
         }
       });
@@ -40,6 +51,10 @@ export default function Login() {
     if (!err) return 'Failed to sign in. Please try again.';
     const code = err.code || '';
     const message = err.message || '';
+
+    if (message.includes('Database is closing') || message.includes('closing/hidden')) {
+      return 'Browser storage was briefly suspended when switching windows. Please try signing in again, or use the redirect link below.';
+    }
 
     switch (code) {
       case 'auth/popup-blocked':

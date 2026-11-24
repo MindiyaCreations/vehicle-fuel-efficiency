@@ -24,8 +24,18 @@ export function AuthProvider({ children }) {
   const [familyMembers, setFamilyMembers] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  function signInWithGoogle() {
-    return signInWithPopup(auth, googleProvider);
+  async function signInWithGoogle() {
+    try {
+      return await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      // If IndexedDB or transient browser database closing occurs during popup focus loss, retry once
+      if (err?.message && (err.message.includes('Database is closing') || err.message.includes('closing/hidden'))) {
+        console.warn("Storage temporarily suspended during popup focus change. Retrying sign-in...", err);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return await signInWithPopup(auth, googleProvider);
+      }
+      throw err;
+    }
   }
 
   function signInWithGoogleRedirect() {
