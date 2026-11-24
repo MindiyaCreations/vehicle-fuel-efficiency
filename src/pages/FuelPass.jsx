@@ -2,10 +2,11 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
 import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
-import { QrCode, Car } from 'lucide-react';
+import { QrCode, Car, Shield, Leaf, Calendar as CalendarIcon } from 'lucide-react';
+import { AddToCalendarButton } from '../components/AddToCalendarButton';
 
 export default function FuelPass() {
-  const { currentUser } = useAuth();
+  const { currentUser, familyMembers } = useAuth();
   const [vehicles, setVehicles] = useState([]);
   const [selectedVehicleId, setSelectedVehicleId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -14,9 +15,9 @@ export default function FuelPass() {
 
   useEffect(() => {
     async function fetchVehicles() {
-      if (!currentUser) return;
+      if (!currentUser || !familyMembers || familyMembers.length === 0) return;
       try {
-        const vQuery = query(collection(db, 'vehicles'), where('userId', '==', currentUser.uid));
+        const vQuery = query(collection(db, 'vehicles'), where('userId', 'in', familyMembers));
         const vSnapshot = await getDocs(vQuery);
         const vData = vSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         
@@ -31,7 +32,7 @@ export default function FuelPass() {
       }
     }
     fetchVehicles();
-  }, [currentUser]);
+  }, [currentUser, familyMembers]);
 
   const handleUpdateUrl = async (e) => {
     e.preventDefault();
@@ -65,14 +66,14 @@ export default function FuelPass() {
       </div>
 
       <div className="glass-panel" style={{ 
-        maxWidth: '400px', 
+        maxWidth: '440px', 
         width: '100%', 
         textAlign: 'center', 
         padding: '2rem',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: '2rem'
+        gap: '1.5rem'
       }}>
         {vehicles.length === 0 ? (
           <p style={{ color: 'var(--text-secondary)' }}>Please add a vehicle in the Dashboard first.</p>
@@ -92,36 +93,97 @@ export default function FuelPass() {
               </select>
             </div>
             
-            <p style={{ color: 'var(--text-secondary)' }}>Show this pass at the fuel station.</p>
+            <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Show this pass at the fuel station.</p>
 
-        {loading ? (
-          <div>Loading your pass...</div>
-        ) : qrUrl ? (
-          <div style={{ background: 'white', padding: '1rem', borderRadius: '16px', display: 'inline-block' }}>
-            <img 
-              src={qrUrl} 
-              alt="Fuel Pass QR Code" 
-              style={{ width: '250px', height: '250px', objectFit: 'contain' }} 
-            />
-          </div>
-        ) : (
-          <div style={{ padding: '2rem', border: '2px dashed var(--surface-border)', borderRadius: '16px', width: '100%' }}>
-            <p style={{ marginBottom: '1rem' }}>No Fuel Pass URL set for this vehicle.</p>
-            <form onSubmit={handleUpdateUrl} style={{ display: 'flex', gap: '0.5rem' }}>
-              <input 
-                type="url" 
-                className="form-input" 
-                placeholder="Image URL" 
-                value={newQrUrl}
-                onChange={e => setNewQrUrl(e.target.value)}
-                required 
-              />
-              <button type="submit" className="btn btn-primary" disabled={updating}>
-                {updating ? 'Saving...' : 'Save'}
-              </button>
-            </form>
-          </div>
-        )}
+            {loading ? (
+              <div>Loading your pass...</div>
+            ) : qrUrl ? (
+              <div style={{ background: 'white', padding: '1rem', borderRadius: '16px', display: 'inline-block' }}>
+                <img 
+                  src={qrUrl} 
+                  alt="Fuel Pass QR Code" 
+                  style={{ width: '250px', height: '250px', objectFit: 'contain' }} 
+                />
+              </div>
+            ) : (
+              <div style={{ padding: '2rem', border: '2px dashed var(--surface-border)', borderRadius: '16px', width: '100%' }}>
+                <p style={{ marginBottom: '1rem' }}>No Fuel Pass URL set for this vehicle.</p>
+                <form onSubmit={handleUpdateUrl} style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input 
+                    type="url" 
+                    className="form-input" 
+                    placeholder="Image URL" 
+                    value={newQrUrl}
+                    onChange={e => setNewQrUrl(e.target.value)}
+                    required 
+                  />
+                  <button type="submit" className="btn btn-primary" disabled={updating}>
+                    {updating ? 'Saving...' : 'Save'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* Compliance Deadlines and Calendar Add */}
+            {selectedVehicle && (selectedVehicle.revenueLicenseExpiry || selectedVehicle.insuranceExpiry || selectedVehicle.emissionTestExpiry) && (
+              <div style={{
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid var(--surface-border)',
+                borderRadius: '12px',
+                padding: '0.75rem 1rem',
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.75rem',
+                textAlign: 'left'
+              }}>
+                <span style={{ fontSize: '0.8rem', fontWeight: '600', color: 'var(--text-secondary)' }}>
+                  Vehicle Deadlines
+                </span>
+
+                {selectedVehicle.revenueLicenseExpiry && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <div style={{ fontSize: '0.85rem' }}>
+                      <span style={{ color: '#f59e0b', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <CalendarIcon size={14} /> Revenue Licence
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        Expires: {selectedVehicle.revenueLicenseExpiry}
+                      </span>
+                    </div>
+                    <AddToCalendarButton vehicle={selectedVehicle} deadlineType="revenue" size="small" />
+                  </div>
+                )}
+
+                {selectedVehicle.insuranceExpiry && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <div style={{ fontSize: '0.85rem' }}>
+                      <span style={{ color: '#3b82f6', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <Shield size={14} /> Insurance
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        Expires: {selectedVehicle.insuranceExpiry}
+                      </span>
+                    </div>
+                    <AddToCalendarButton vehicle={selectedVehicle} deadlineType="insurance" size="small" />
+                  </div>
+                )}
+
+                {selectedVehicle.requiresEmissionTest !== false && selectedVehicle.emissionTestExpiry && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <div style={{ fontSize: '0.85rem' }}>
+                      <span style={{ color: '#10b981', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <Leaf size={14} /> Emission Test
+                      </span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                        Expires: {selectedVehicle.emissionTestExpiry}
+                      </span>
+                    </div>
+                    <AddToCalendarButton vehicle={selectedVehicle} deadlineType="emission" size="small" />
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>

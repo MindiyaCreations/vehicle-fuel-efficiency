@@ -6,7 +6,7 @@ import { Settings, Save, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function UpdateOldBills() {
-  const { currentUser } = useAuth();
+  const { currentUser, familyMembers } = useAuth();
   const navigate = useNavigate();
   const [bills, setBills] = useState([]);
   const [vehicles, setVehicles] = useState({});
@@ -16,19 +16,21 @@ export default function UpdateOldBills() {
 
   useEffect(() => {
     async function fetchData() {
-      if (!currentUser) return;
+      if (!currentUser || !familyMembers || familyMembers.length === 0) return;
       try {
-        const vQuery = query(collection(db, 'vehicles'), where('userId', '==', currentUser.uid));
+        // Fetch vehicles
+        const vQuery = query(collection(db, 'vehicles'), where('userId', 'in', familyMembers));
         const vSnapshot = await getDocs(vQuery);
         const vMap = {};
-        vSnapshot.docs.forEach(doc => {
-          vMap[doc.id] = doc.data().name;
+        vSnapshot.docs.forEach(docSnap => {
+          vMap[docSnap.id] = docSnap.data().name;
         });
         setVehicles(vMap);
 
-        const bQuery = query(collection(db, 'bills'), where('userId', '==', currentUser.uid));
+        // Fetch bills
+        const bQuery = query(collection(db, 'bills'), where('userId', 'in', familyMembers));
         const bSnapshot = await getDocs(bQuery);
-        const bData = bSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const bData = bSnapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() }));
         bData.sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
         
         // Ensure every bill has a defined isFullTank property (default to true for UI)
@@ -44,7 +46,7 @@ export default function UpdateOldBills() {
       }
     }
     fetchData();
-  }, [currentUser]);
+  }, [currentUser, familyMembers]);
 
   const handleToggle = (id) => {
     setBills(bills.map(b => b.id === id ? { ...b, isFullTank: !b.isFullTank } : b));

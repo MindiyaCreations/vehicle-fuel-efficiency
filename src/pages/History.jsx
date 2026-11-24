@@ -1,22 +1,22 @@
 import { useState, useEffect } from 'react';
 import { db } from '../firebase';
-import { collection, query, where, orderBy, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { Link } from 'react-router-dom';
 import { History as HistoryIcon, Image as ImageIcon, Settings } from 'lucide-react';
 
 export default function History() {
-  const { currentUser } = useAuth();
+  const { currentUser, familyMembers } = useAuth();
   const [bills, setBills] = useState([]);
   const [vehicles, setVehicles] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchData() {
-      if (!currentUser) return;
+      if (!currentUser || !familyMembers || familyMembers.length === 0) return;
       try {
         // Fetch vehicles for mapping names
-        const vQuery = query(collection(db, 'vehicles'), where('userId', '==', currentUser.uid));
+        const vQuery = query(collection(db, 'vehicles'), where('userId', 'in', familyMembers));
         const vSnapshot = await getDocs(vQuery);
         const vMap = {};
         vSnapshot.docs.forEach(doc => {
@@ -24,8 +24,8 @@ export default function History() {
         });
         setVehicles(vMap);
 
-        // Fetch bills
-        const bQuery = query(collection(db, 'bills'), where('userId', '==', currentUser.uid));
+        // Fetch bills for all family members
+        const bQuery = query(collection(db, 'bills'), where('userId', 'in', familyMembers));
         const bSnapshot = await getDocs(bQuery);
         const bData = bSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         bData.sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
@@ -37,7 +37,7 @@ export default function History() {
       }
     }
     fetchData();
-  }, [currentUser]);
+  }, [currentUser, familyMembers]);
 
   return (
     <div className="container animate-fade-in">

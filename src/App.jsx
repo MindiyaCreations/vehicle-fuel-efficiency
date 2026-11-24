@@ -5,6 +5,7 @@ import FuelPass from './pages/FuelPass';
 import BillEntry from './pages/BillEntry';
 import History from './pages/History';
 import UpdateOldBills from './pages/UpdateOldBills';
+import Family from './pages/Family';
 import { Layout } from './components/Layout';
 import { AuthProvider } from './contexts/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -27,6 +28,7 @@ function App() {
             <Route path="bill" element={<BillEntry />} />
             <Route path="history" element={<History />} />
             <Route path="update-old-bills" element={<UpdateOldBills />} />
+            <Route path="family" element={<Family />} />
           </Route>
         </Routes>
       </BrowserRouter>

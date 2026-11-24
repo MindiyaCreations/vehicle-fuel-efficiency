@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { Car, Fuel, Receipt, History } from 'lucide-react';
+import { Car, Fuel, Receipt, History, Users } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Layout() {
@@ -35,6 +35,9 @@ export function Layout() {
           </NavLink>
           <NavLink to="/history" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><History size={18} /> History</span>
+          </NavLink>
+          <NavLink to="/family" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Users size={18} /> Family</span>
           </NavLink>
         </div>
         

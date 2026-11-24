@@ -3,10 +3,10 @@ import { db } from '../firebase';
 import { collection, addDoc, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
-import { Receipt, CheckCircle, Camera } from 'lucide-react';
+import { Receipt, CheckCircle } from 'lucide-react';
 
 export default function BillEntry() {
-  const { currentUser } = useAuth();
+  const { currentUser, familyMembers } = useAuth();
   const navigate = useNavigate();
   const [vehicles, setVehicles] = useState([]);
   
@@ -31,9 +31,9 @@ export default function BillEntry() {
 
   useEffect(() => {
     async function fetchVehicles() {
-      if (!currentUser) return;
+      if (!currentUser || !familyMembers || familyMembers.length === 0) return;
       try {
-        const vQuery = query(collection(db, 'vehicles'), where('userId', '==', currentUser.uid));
+        const vQuery = query(collection(db, 'vehicles'), where('userId', 'in', familyMembers));
         const querySnapshot = await getDocs(vQuery);
         const vehicleData = querySnapshot.docs.map(doc => ({
           id: doc.id,
@@ -48,7 +48,7 @@ export default function BillEntry() {
       }
     }
     fetchVehicles();
-  }, []);
+  }, [currentUser, familyMembers]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
