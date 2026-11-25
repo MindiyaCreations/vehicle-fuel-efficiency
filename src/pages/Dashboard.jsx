@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, query, where } from 'firebase/firestore';
+import { collection, addDoc, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import {
   AlertTriangle, BarChart3, Calendar as CalendarIcon, Car, CheckCircle2, ChevronLeft, ChevronRight, Circle, Droplets,
   Edit3, FileText, Fuel, Gauge, History, Leaf, Plus, QrCode, ShieldCheck, Trash2, Wallet, Wrench, X
@@ -12,9 +12,11 @@ import { AddToCalendarButton } from '../components/AddToCalendarButton';
 import { RenewalCalendar } from '../components/RenewalCalendar';
 import { VehicleForm } from '../components/VehicleForm';
 import { VehiclePicker } from '../components/VehiclePicker';
-import { createEventFromDeadline, createEventFromRepair, getAllReminderEvents } from '../utils/calendarUtils';
+import { createEventFromDeadline, createEventFromRepair } from '../utils/calendarUtils';
 import { formatMoney } from '../utils/currency';
 import { DEADLINES, getActiveReminders, getDeadlineStatus, getRepairStatus, isDeadlineRequired, tint } from '../utils/deadlines';
+import { isPdfUrl } from '../utils/documentStorage';
+import { fetchFamilyDocs, fetchRepairs } from '../utils/familyData';
 import { getFuelTotals, getMileage, getMonthlyFuelData } from '../utils/fuelEconomy';
 import { pickVehicleId, setSelectedVehicleId } from '../utils/vehiclePrefs';
 
@@ -122,7 +124,7 @@ export default function Dashboard() {
   const [allRepairs, setRepairs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selectedId, setSelectedId] = useState(''); // '' until loaded, then a vehicle id or 'all'
+  const [selectedId, setSelectedId] = useState(''); // '' until loaded, then a vehicle id
   const [tab, setTab] = useState('analytics'); // 'analytics' | 'calendar'
   const [isEditing, setIsEditing] = useState(false);
   const [showAddRepair, setShowAddRepair] = useState(false);
@@ -134,20 +136,29 @@ export default function Dashboard() {
     async function fetchData() {
       if (!currentUser || familyMembers.length === 0) return;
       try {
-        const [vData, bData, rData] = await Promise.all(['vehicles', 'bills', 'repairs'].map(async (name) => {
-          const snapshot = await getDocs(query(collection(db, name), where('userId', 'in', familyMembers)));
-          return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        }));
+        let repairsDenied = false;
+        const [vData, bData, rData] = (await Promise.all([
+          fetchFamilyDocs('vehicles', familyMembers),
+          fetchFamilyDocs('bills', familyMembers),
+          fetchRepairs(familyMembers)
+        ])).map((result) => {
+          if (result.denied) repairsDenied = true;
+          return result.docs;
+        });
         if (cancelled) return;
         rData.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
         setVehicles(vData);
         setSelectedId((prev) => prev || pickVehicleId(vData));
         setBills(bData);
         setRepairs(rData);
-        setError('');
+        setError(repairsDenied ? 'Repairs are unavailable: the database rules do not allow reading them yet.' : '');
       } catch (err) {
         console.error('Error fetching dashboard data:', err);
-        if (!cancelled) setError('Your data could not be loaded. Check your connection and reload the page.');
+        if (!cancelled) {
+          setError(err.code === 'permission-denied'
+            ? 'The database rules do not allow reading your vehicles or bills.'
+            : 'Your data could not be loaded. Check your connection and reload the page.');
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -168,7 +179,7 @@ export default function Dashboard() {
     () => allRepairs.filter((r) => vehicles.some((v) => v.id === r.vehicleId)),
     [allRepairs, vehicles]
   );
-  const selectedVehicle = vehicles.find((v) => v.id === selectedId);
+  const selectedVehicle = vehicles.find((v) => v.id === selectedId) || vehicles[0];
   const reminders = useMemo(() => getActiveReminders(vehicles, repairs), [vehicles, repairs]);
   const monthlyData = useMemo(
     () => getMonthlyFuelData(selectedVehicle ? bills.filter((b) => b.vehicleId === selectedVehicle.id) : bills),
@@ -178,7 +189,7 @@ export default function Dashboard() {
 
   const selectVehicle = (id) => {
     setSelectedId(id);
-    if (id !== 'all') setSelectedVehicleId(id);
+    setSelectedVehicleId(id);
     setIsEditing(false);
     setShowAddRepair(false);
     window.scrollTo({ top: 0 });
@@ -253,7 +264,7 @@ export default function Dashboard() {
       + vehicleBills.filter((b) => b.receiptUrl).length
     : 0;
   const stepVehicle = (step) => {
-    const index = vehicles.findIndex((v) => v.id === selectedId);
+    const index = vehicles.findIndex((v) => v.id === selectedVehicle.id);
     selectVehicle(vehicles[(index + step + vehicles.length) % vehicles.length].id);
   };
   const visibleReminders = showAllReminders ? reminders : reminders.slice(0, REMINDER_PREVIEW_COUNT);
@@ -263,7 +274,7 @@ export default function Dashboard() {
       <div className="page-head intro">
         <div>
           <h2>{getGreeting()}{firstName ? `, ${firstName}` : ''}.</h2>
-          {vehicles.length > 0 && <p>Here&rsquo;s what&rsquo;s happening {selectedVehicle ? `with your ${selectedVehicle.name}` : 'across your vehicles'}.</p>}
+          {vehicles.length > 0 && <p>Here&rsquo;s what&rsquo;s happening with your {selectedVehicle.name}.</p>}
         </div>
         {vehicles.length > 0 && (
           <div className="btn-row">
@@ -275,7 +286,7 @@ export default function Dashboard() {
       </div>
 
       {vehicles.length > 0 && (
-        <VehiclePicker vehicles={vehicles} value={selectedVehicle ? selectedId : 'all'} onChange={selectVehicle} allLabel={`All vehicles (${vehicles.length})`} />
+        <VehiclePicker vehicles={vehicles} value={selectedVehicle.id} onChange={selectVehicle} />
       )}
 
       {selectedVehicle && (
@@ -300,7 +311,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {vehicles.length > 0 && <h3>{selectedVehicle ? 'Car information' : 'Overview'}</h3>}
+      {selectedVehicle && <h3>Car information</h3>}
       <div className="info-grid">
         {selectedVehicle && (
           <>
@@ -389,7 +400,10 @@ export default function Dashboard() {
                           <>
                             {expiry && <div className="muted-sm">Expires {expiry}</div>}
                             {notes && <p className="card-note">{notes}</p>}
-                            {imageUrl && (
+                            {imageUrl && isPdfUrl(imageUrl) && (
+                              <a className="doc-pdf" href={imageUrl} target="_blank" rel="noreferrer"><FileText size={18} /> Open PDF</a>
+                            )}
+                            {imageUrl && !isPdfUrl(imageUrl) && (
                               <button type="button" className="doc-thumb" onClick={() => setPreview({ url: imageUrl, title: label })} aria-label={`View ${label} photo`}>
                                 <img src={imageUrl} alt="" loading="lazy" />
                               </button>
@@ -461,34 +475,6 @@ export default function Dashboard() {
             )}
           </section>
         </>
-      )}
-
-      {!selectedVehicle && vehicles.length > 0 && (
-        <section className="glass-panel panel-gap">
-          <div className="row-between section-head">
-            <h3><FileText size={20} color="var(--primary)" /> Vehicles</h3>
-            <AddToCalendarButton events={getAllReminderEvents(vehicles, repairs, currency)} label="Export reminders" size="small" />
-          </div>
-          <div className="card-grid">
-            {vehicles.map((v) => {
-              const pending = repairs.filter((r) => r.vehicleId === v.id && !r.isCompleted).length;
-              return (
-                <button key={v.id} type="button" className="card card-button" onClick={() => selectVehicle(v.id)}>
-                  <span className="row-between">
-                    <strong>{v.name} ({v.model})</strong>
-                    {pending > 0 && <Badge color="var(--pink)">{pending} repair{pending === 1 ? '' : 's'}</Badge>}
-                  </span>
-                  <span className="vehicle-deadlines">
-                    {DEADLINES.map(({ type, prefix, label, icon }) => {
-                      const st = getDeadlineStatus(v[`${prefix}Expiry`], isDeadlineRequired(v, type));
-                      return <span key={type}>{icon} {label}: <strong style={{ color: st.color }}>{st.label}</strong></span>;
-                    })}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
       )}
 
       <div className="tabs">

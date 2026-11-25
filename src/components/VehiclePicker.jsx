@@ -1,13 +1,10 @@
 import { Car } from 'lucide-react';
 
-/** Row of buttons for choosing a vehicle. Pass `allLabel` to include an "all" choice. */
-export function VehiclePicker({ vehicles, value, onChange, allLabel }) {
-  const options = vehicles.map((v) => ({ id: v.id, name: v.name, model: v.model }));
-  if (allLabel) options.unshift({ id: 'all', name: allLabel });
-
+/** Row of buttons for choosing a vehicle. */
+export function VehiclePicker({ vehicles, value, onChange }) {
   return (
     <div className="vehicle-picker" role="group" aria-label="Vehicle">
-      {options.map(({ id, name, model }) => (
+      {vehicles.map(({ id, name, model }) => (
         <button
           key={id}
           type="button"

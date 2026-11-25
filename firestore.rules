@@ -1,0 +1,83 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function myFamilyId() {
+      return get(/databases/$(database)/documents/users/$(uid())).data.familyId;
+    }
+
+    function myFamilyMembers() {
+      return get(/databases/$(database)/documents/families/$(myFamilyId())).data.members;
+    }
+
+    // The owner, or someone listed as a member of the same family
+    function shares(ownerId) {
+      return ownerId == uid()
+        || (uid() in myFamilyMembers() && ownerId in myFamilyMembers());
+    }
+
+    match /users/{userId} {
+      allow get: if signedIn() && shares(userId);
+      allow create, update: if signedIn() && userId == uid();
+    }
+
+    match /families/{familyId} {
+      // Joining needs to read a family by its ID; families cannot be listed
+      allow get: if signedIn();
+      allow create: if signedIn() && familyId == uid() && request.resource.data.members == [uid()];
+
+      function before() { return resource.data; }
+      function after() { return request.resource.data; }
+      function changed() { return after().diff(before()).affectedKeys(); }
+
+      allow update: if signedIn() && (
+        // Your own personal family
+        (familyId == uid() && after().members.hasOnly(before().members.concat([uid()])))
+        // A member changes the shared currency
+        || (uid() in before().members && changed().hasOnly(['currency']))
+        // Anyone with the ID adds themselves, up to 10 members
+        || (changed().hasOnly(['members'])
+            && after().members == before().members.concat([uid()])
+            && !(uid() in before().members)
+            && after().members.size() <= 10)
+        // A member removes themselves
+        || (changed().hasOnly(['members'])
+            && after().members.toSet() == before().members.toSet().difference([uid()].toSet()))
+      );
+    }
+
+    function ownsNew() {
+      return request.resource.data.userId == uid();
+    }
+
+    function keepsOwner() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    match /vehicles/{id} {
+      allow read, delete: if signedIn() && shares(resource.data.userId);
+      allow create: if signedIn() && ownsNew();
+      allow update: if signedIn() && shares(resource.data.userId) && keepsOwner();
+    }
+
+    match /bills/{id} {
+      allow read, delete: if signedIn() && shares(resource.data.userId);
+      allow create: if signedIn() && ownsNew();
+      allow update: if signedIn() && shares(resource.data.userId) && keepsOwner();
+    }
+
+    match /repairs/{id} {
+      allow read, delete: if signedIn() && shares(resource.data.userId);
+      allow create: if signedIn() && ownsNew();
+      allow update: if signedIn() && shares(resource.data.userId) && keepsOwner();
+    }
+  }
+}

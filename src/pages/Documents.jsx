@@ -88,7 +88,7 @@ export default function Documents() {
       {loading ? <p>Loading documents...</p> : visible.length === 0 && !error ? (
         <div className="glass-panel empty-state">
           <FileText size={40} />
-          <p>{documents.length === 0 ? 'No documents yet. Add photos to a vehicle in Settings, or a receipt link to a bill.' : 'No documents match.'}</p>
+          <p>{documents.length === 0 ? 'No documents yet. Add photos or PDFs to a vehicle in Settings, or a receipt link to a bill.' : 'No documents match.'}</p>
         </div>
       ) : (
         <div className="garage-grid">

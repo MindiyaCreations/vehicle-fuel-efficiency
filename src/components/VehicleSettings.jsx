@@ -4,6 +4,7 @@ import { Car, Edit3, Plus, Trash2 } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { VehicleForm } from './VehicleForm';
+import { deleteDocument } from '../utils/documentStorage';
 import { DEADLINES, getDeadlineStatus, isDeadlineRequired } from '../utils/deadlines';
 
 export function VehicleSettings() {
@@ -59,7 +60,9 @@ export function VehicleSettings() {
     setDeleting(true);
     setError('');
     try {
+      const vehicle = vehicles.find((v) => v.id === id);
       await deleteDoc(doc(db, 'vehicles', id));
+      DEADLINES.forEach(({ prefix }) => deleteDocument(vehicle?.[`${prefix}ImageUrl`]));
       setVehicles((prev) => prev.filter((v) => v.id !== id));
       closeForms();
     } catch (err) {

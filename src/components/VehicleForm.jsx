@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Check, Upload, X } from 'lucide-react';
+import { Check, FileText, Upload, X } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { DEADLINES } from '../utils/deadlines';
+import { deleteDocument, DOCUMENT_ACCEPT, getFileError, isPdfUrl, uploadDocument } from '../utils/documentStorage';
 import { compressImage } from '../utils/imageUtils';
 
 function getInitialFields(vehicle) {
@@ -20,12 +22,13 @@ function getInitialFields(vehicle) {
   return fields;
 }
 
-function ImageInput({ id, label, value, onChange, onFile }) {
-  if (value.startsWith('data:')) {
+function ImageInput({ id, label, value, file, accept = 'image/*', onChange, onFile }) {
+  if (file || value.startsWith('data:') || value.startsWith('https://firebasestorage.googleapis.com/')) {
+    const isPicture = !file && !isPdfUrl(value);
     return (
       <div className="upload-preview">
-        <img src={value} alt="" />
-        <span>Photo attached</span>
+        {isPicture ? <img src={value} alt="" /> : <FileText size={22} />}
+        <span className="upload-name">{file ? `${file.name} (uploads when you save)` : isPicture ? 'Photo attached' : 'PDF attached'}</span>
         <button type="button" className="btn btn-icon" onClick={() => onChange('')} aria-label={`Remove ${label.toLowerCase()}`}><X size={16} /></button>
       </div>
     );
@@ -35,7 +38,7 @@ function ImageInput({ id, label, value, onChange, onFile }) {
       <input id={id} type="text" className="form-input" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Image URL" />
       <label className="btn btn-secondary upload-btn">
         <Upload size={16} /> Upload
-        <input type="file" accept="image/*" className="visually-hidden" onChange={onFile} />
+        <input type="file" accept={accept} className="visually-hidden" onChange={onFile} />
       </label>
     </div>
   );
@@ -44,6 +47,8 @@ function ImageInput({ id, label, value, onChange, onFile }) {
 /** Form for adding or editing a vehicle. `onSubmit` receives the Firestore fields and may throw. */
 export function VehicleForm({ vehicle, submitLabel, onSubmit, onCancel }) {
   const [fields, setFields] = useState(() => getInitialFields(vehicle));
+  const { currentUser } = useAuth();
+  const [files, setFiles] = useState({}); // documents chosen but not uploaded yet, by field name
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const idPrefix = `vehicle-${vehicle?.id || 'new'}`;
@@ -64,6 +69,23 @@ export function VehicleForm({ vehicle, submitLabel, onSubmit, onCancel }) {
     }
   };
 
+  const setFile = (name, file) => setFiles((prev) => ({ ...prev, [name]: file }));
+
+  const handleDocument = (e, name) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    const problem = getFileError(file);
+    setError(problem);
+    if (!problem) setFile(name, file);
+    input.value = '';
+  };
+
+  const clearDocument = (name, value) => {
+    setFile(name, null);
+    setField(name, value);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const result = { ...fields, name: fields.name.trim(), model: fields.model.trim() };
@@ -79,11 +101,26 @@ export function VehicleForm({ vehicle, submitLabel, onSubmit, onCancel }) {
 
     setSaving(true);
     setError('');
+    const uploaded = [];
+    let uploading = true;
     try {
+      for (const { type, prefix } of DEADLINES) {
+        const name = `${prefix}ImageUrl`;
+        if (!files[name] || (type === 'emission' && !result.requiresEmissionTest)) continue;
+        result[name] = await uploadDocument(files[name], currentUser.uid, type);
+        uploaded.push(result[name]);
+      }
+      uploading = false;
       await onSubmit(result);
+      // Saved, so files it no longer refers to can go
+      DEADLINES.forEach(({ prefix }) => {
+        const before = vehicle?.[`${prefix}ImageUrl`];
+        if (before && before !== result[`${prefix}ImageUrl`]) deleteDocument(before);
+      });
     } catch (err) {
       console.error('Error saving vehicle:', err);
-      setError('The vehicle could not be saved. Please try again.');
+      uploaded.forEach(deleteDocument);
+      setError(uploading ? err.message : 'The vehicle could not be saved. Please try again.');
       setSaving(false);
     }
   };
@@ -140,7 +177,7 @@ export function VehicleForm({ vehicle, submitLabel, onSubmit, onCancel }) {
                 </div>
                 <div>
                   <label className="form-label" htmlFor={`${id}-image`}>{imageLabel}</label>
-                  <ImageInput id={`${id}-image`} label={imageLabel} value={imageUrl} onChange={(value) => setField(`${prefix}ImageUrl`, value)} onFile={(e) => handleImage(e, `${prefix}ImageUrl`)} />
+                  <ImageInput id={`${id}-image`} label={imageLabel} value={imageUrl} file={files[`${prefix}ImageUrl`]} accept={DOCUMENT_ACCEPT} onChange={(value) => clearDocument(`${prefix}ImageUrl`, value)} onFile={(e) => handleDocument(e, `${prefix}ImageUrl`)} />
                 </div>
                 <div className="span-all">
                   <label className="form-label" htmlFor={`${id}-notes`}>Notes</label>

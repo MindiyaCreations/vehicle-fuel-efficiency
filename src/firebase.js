@@ -18,7 +18,7 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID
 };
 
-const app = initializeApp(firebaseConfig);
+export const app = initializeApp(firebaseConfig);
 
 // Use browserLocalPersistence as primary persistence with fallbacks,
 // and supply browserPopupRedirectResolver required for signInWithPopup / redirect flows.

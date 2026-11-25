@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
 import { CalendarCheck, Download, RefreshCw } from 'lucide-react';
-import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { downloadIcs, generateIcsForEvents, getAllReminderEvents } from '../utils/calendarUtils';
+import { fetchFamilyDocs, fetchRepairs } from '../utils/familyData';
 import { requestCalendarAccess, syncGoogleCalendar } from '../utils/googleCalendar';
 
 function getErrorMessage(err) {
@@ -35,12 +34,14 @@ export function CalendarSettings() {
     async function fetchEvents() {
       if (!currentUser || familyMembers.length === 0) return;
       try {
-        const [vehicles, repairs] = await Promise.all(['vehicles', 'repairs'].map(async (name) => {
-          const snapshot = await getDocs(query(collection(db, name), where('userId', 'in', familyMembers)));
+        const [vehicles, repairs] = (await Promise.all([
+          fetchFamilyDocs('vehicles', familyMembers),
+          fetchRepairs(familyMembers)
+        ])).map(({ docs, fromCache }) => {
           // An offline cache may be incomplete, and syncing from it would remove real reminders
-          if (snapshot.metadata.fromCache) throw new Error('You appear to be offline.');
-          return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        }));
+          if (fromCache) throw new Error('You appear to be offline.');
+          return docs;
+        });
         if (!cancelled) {
           setEvents(getAllReminderEvents(vehicles, repairs, currency));
           setError('');

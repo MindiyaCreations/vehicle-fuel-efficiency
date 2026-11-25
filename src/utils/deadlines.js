@@ -9,7 +9,7 @@ export const DEADLINES = [
     label: 'Revenue Licence',
     icon: '🚗',
     color: 'var(--amber)',
-    imageLabel: 'Licence photo',
+    imageLabel: 'Licence (photo or PDF)',
     notesPlaceholder: 'e.g. Divisional Secretariat, renewal slip'
   },
   {
@@ -18,7 +18,7 @@ export const DEADLINES = [
     label: 'Insurance',
     icon: '🛡️',
     color: 'var(--blue)',
-    imageLabel: 'Insurance card photo',
+    imageLabel: 'Insurance card (photo or PDF)',
     notesPlaceholder: 'e.g. policy number, agent contact, comprehensive / third party'
   },
   {
@@ -27,7 +27,7 @@ export const DEADLINES = [
     label: 'Emission Test',
     icon: '🌿',
     color: 'var(--accent)',
-    imageLabel: 'Certificate photo',
+    imageLabel: 'Certificate (photo or PDF)',
     notesPlaceholder: 'e.g. test centre, report number'
   }
 ];

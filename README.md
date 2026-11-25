@@ -4,9 +4,9 @@ A web app for families to track vehicle fuel, running costs, renewal deadlines a
 
 ## Features
 
-- **Home**: mileage, fuel cost and economy, monthly charts, reminders that need attention, repairs, and a calendar for the selected vehicle or all of them.
+- **Home**: mileage, fuel cost and economy, monthly charts, reminders that need attention, repairs, and a calendar for the selected vehicle.
 - **Vehicles**: choose the vehicle you are driving and mark a favourite (remembered on this device).
-- **Documents**: search and download document photos and receipts.
+- **Documents**: search and open vehicle documents (photos or PDFs) and receipts.
 - **Fuel Pass**: show a vehicle's fuel pass QR code at the station.
 - **Add Bill / History**: record fill-ups and review them. Older bills can be marked as full or partial tanks.
 - **Settings**
@@ -72,7 +72,16 @@ Access lasts about an hour and is not stored, so syncing happens when you press 
 | `bills` | Fuel fill-ups |
 | `repairs` | Repair and maintenance reminders |
 
-Security rules are not kept in this repository. They must let family members read each other's `vehicles`, `bills` and `repairs`, and update `currency` on their own family document.
+Security rules are in `firestore.rules` and `storage.rules`. Publish them with:
+
+```
+firebase deploy --only firestore:rules
+firebase deploy --only storage
+```
+
+### Document storage
+
+Revenue licence, insurance and emission test files (JPG, PNG, WebP or PDF, under 10 MB) upload to Firebase Storage. Turn it on under **Storage** in the Firebase Console, which requires the Blaze plan, then publish `storage.rules`. Until then, photos are compressed into the vehicle record and PDFs cannot be uploaded.
 
 ## Scripts
 
