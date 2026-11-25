@@ -8,6 +8,8 @@ function getInitialFields(vehicle) {
     name: vehicle?.name || '',
     model: vehicle?.model || '',
     qrUrl: vehicle?.qrUrl || '',
+    plate: vehicle?.plate || '',
+    photoUrl: vehicle?.photoUrl || '',
     requiresEmissionTest: vehicle?.requiresEmissionTest !== false
   };
   DEADLINES.forEach(({ prefix }) => {
@@ -16,6 +18,27 @@ function getInitialFields(vehicle) {
     });
   });
   return fields;
+}
+
+function ImageInput({ id, label, value, onChange, onFile }) {
+  if (value.startsWith('data:')) {
+    return (
+      <div className="upload-preview">
+        <img src={value} alt="" />
+        <span>Photo attached</span>
+        <button type="button" className="btn btn-icon" onClick={() => onChange('')} aria-label={`Remove ${label.toLowerCase()}`}><X size={16} /></button>
+      </div>
+    );
+  }
+  return (
+    <div className="input-group">
+      <input id={id} type="text" className="form-input" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Image URL" />
+      <label className="btn btn-secondary upload-btn">
+        <Upload size={16} /> Upload
+        <input type="file" accept="image/*" className="visually-hidden" onChange={onFile} />
+      </label>
+    </div>
+  );
 }
 
 /** Form for adding or editing a vehicle. `onSubmit` receives the Firestore fields and may throw. */
@@ -82,12 +105,19 @@ export function VehicleForm({ vehicle, submitLabel, onSubmit, onCancel }) {
           <label className="form-label" htmlFor={`${idPrefix}-qr`}>Fuel pass QR image URL (optional)</label>
           <input id={`${idPrefix}-qr`} type="url" className="form-input" value={fields.qrUrl} onChange={(e) => setField('qrUrl', e.target.value)} placeholder="https://..." />
         </div>
+        <div>
+          <label className="form-label" htmlFor={`${idPrefix}-plate`}>Number plate (optional)</label>
+          <input id={`${idPrefix}-plate`} type="text" className="form-input" value={fields.plate} onChange={(e) => setField('plate', e.target.value)} placeholder="e.g. CAB-1234" />
+        </div>
+        <div>
+          <label className="form-label" htmlFor={`${idPrefix}-photo`}>Vehicle photo (optional)</label>
+          <ImageInput id={`${idPrefix}-photo`} label="Vehicle photo" value={fields.photoUrl} onChange={(value) => setField('photoUrl', value)} onFile={(e) => handleImage(e, 'photoUrl')} />
+        </div>
       </div>
 
       {DEADLINES.map(({ type, prefix, label, icon, color, imageLabel, notesPlaceholder }) => {
         const enabled = type !== 'emission' || fields.requiresEmissionTest;
         const imageUrl = fields[`${prefix}ImageUrl`];
-        const isUpload = imageUrl.startsWith('data:');
         const id = `${idPrefix}-${type}`;
 
         return (
@@ -110,23 +140,7 @@ export function VehicleForm({ vehicle, submitLabel, onSubmit, onCancel }) {
                 </div>
                 <div>
                   <label className="form-label" htmlFor={`${id}-image`}>{imageLabel}</label>
-                  {isUpload ? (
-                    <div className="upload-preview">
-                      <img src={imageUrl} alt="" />
-                      <span>Photo attached</span>
-                      <button type="button" className="btn btn-icon" onClick={() => setField(`${prefix}ImageUrl`, '')} aria-label={`Remove ${imageLabel.toLowerCase()}`}>
-                        <X size={16} />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="input-group">
-                      <input id={`${id}-image`} type="text" className="form-input" value={imageUrl} onChange={(e) => setField(`${prefix}ImageUrl`, e.target.value)} placeholder="Image URL" />
-                      <label className="btn btn-secondary upload-btn">
-                        <Upload size={16} /> Upload
-                        <input type="file" accept="image/*" className="visually-hidden" onChange={(e) => handleImage(e, `${prefix}ImageUrl`)} />
-                      </label>
-                    </div>
-                  )}
+                  <ImageInput id={`${id}-image`} label={imageLabel} value={imageUrl} onChange={(value) => setField(`${prefix}ImageUrl`, value)} onFile={(e) => handleImage(e, `${prefix}ImageUrl`)} />
                 </div>
                 <div className="span-all">
                   <label className="form-label" htmlFor={`${id}-notes`}>Notes</label>

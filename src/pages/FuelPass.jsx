@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
 import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
-import { QrCode, Car, Shield, Leaf, Calendar as CalendarIcon } from 'lucide-react';
+import { pickVehicleId, setSelectedVehicleId as rememberVehicle } from '../utils/vehiclePrefs';
+import { QrCode, Shield, Leaf, Calendar as CalendarIcon } from 'lucide-react';
+import { VehiclePicker } from '../components/VehiclePicker';
 import { AddToCalendarButton } from '../components/AddToCalendarButton';
 
 export default function FuelPass() {
@@ -24,7 +26,7 @@ export default function FuelPass() {
         
         setVehicles(vData);
         if (vData.length > 0) {
-          setSelectedVehicleId(prev => (vData.some(v => v.id === prev) ? prev : vData[0].id));
+          setSelectedVehicleId(prev => (vData.some(v => v.id === prev) ? prev : pickVehicleId(vData)));
         }
         setLoading(false);
       } catch (err) {
@@ -82,19 +84,11 @@ export default function FuelPass() {
           <p><Link to="/settings/vehicles" style={{ color: 'var(--primary)' }}>Add a vehicle in Settings</Link> first.</p>
         ) : (
           <>
-            <div style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <Car size={20} color="var(--text-secondary)" />
-              <select 
-                className="form-input" 
-                value={selectedVehicleId}
-                onChange={(e) => { setSelectedVehicleId(e.target.value); setNewQrUrl(''); }}
-                style={{ flex: 1 }}
-              >
-                {vehicles.map(v => (
-                  <option key={v.id} value={v.id}>{v.name} ({v.model})</option>
-                ))}
-              </select>
-            </div>
+            <VehiclePicker
+              vehicles={vehicles}
+              value={selectedVehicleId}
+              onChange={(id) => { rememberVehicle(id); setSelectedVehicleId(id); setNewQrUrl(''); }}
+            />
             
             <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Show this pass at the fuel station.</p>
 
@@ -128,7 +122,7 @@ export default function FuelPass() {
             {/* Compliance Deadlines and Calendar Add */}
             {selectedVehicle && (selectedVehicle.revenueLicenseExpiry || selectedVehicle.insuranceExpiry || (selectedVehicle.requiresEmissionTest !== false && selectedVehicle.emissionTestExpiry)) && (
               <div style={{
-                background: 'rgba(255, 255, 255, 0.03)',
+                background: 'var(--subtle)',
                 border: '1px solid var(--surface-border)',
                 borderRadius: '12px',
                 padding: '0.75rem 1rem',
@@ -145,7 +139,7 @@ export default function FuelPass() {
                 {selectedVehicle.revenueLicenseExpiry && (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                     <div style={{ fontSize: '0.85rem' }}>
-                      <span style={{ color: '#f59e0b', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <span style={{ color: 'var(--amber)', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                         <CalendarIcon size={14} /> Revenue Licence
                       </span>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
@@ -159,7 +153,7 @@ export default function FuelPass() {
                 {selectedVehicle.insuranceExpiry && (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                     <div style={{ fontSize: '0.85rem' }}>
-                      <span style={{ color: '#3b82f6', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <span style={{ color: 'var(--blue)', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                         <Shield size={14} /> Insurance
                       </span>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
@@ -173,7 +167,7 @@ export default function FuelPass() {
                 {selectedVehicle.requiresEmissionTest !== false && selectedVehicle.emissionTestExpiry && (
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                     <div style={{ fontSize: '0.85rem' }}>
-                      <span style={{ color: '#10b981', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <span style={{ color: 'var(--accent)', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                         <Leaf size={14} /> Emission Test
                       </span>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>

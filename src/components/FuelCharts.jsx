@@ -2,9 +2,9 @@ import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContai
 import { formatMoney } from '../utils/currency';
 
 const tooltipProps = {
-  contentStyle: { background: '#1e293b', border: '1px solid var(--surface-border)', borderRadius: '8px' },
+  contentStyle: { background: 'var(--surface-color)', border: '1px solid var(--surface-border)', borderRadius: '8px' },
   itemStyle: { color: 'var(--text-primary)' },
-  cursor: { fill: 'rgba(255, 255, 255, 0.05)' }
+  cursor: { fill: 'var(--subtle)' }
 };
 
 const axisProps = { stroke: 'var(--text-secondary)', tick: { fontSize: 12 } };
@@ -45,7 +45,7 @@ export default function FuelCharts({ data, currency }) {
                 <XAxis dataKey="month" {...axisProps} />
                 <YAxis width={48} {...axisProps} />
                 <Tooltip {...tooltipProps} />
-                <Line type="monotone" dataKey="kml" stroke="#a855f7" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls name="km/L" />
+                <Line type="monotone" dataKey="kml" stroke="var(--purple)" strokeWidth={3} dot={{ r: 4 }} activeDot={{ r: 6 }} connectNulls name="km/L" />
               </LineChart>
             </ResponsiveContainer>
           </div>

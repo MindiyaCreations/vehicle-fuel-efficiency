@@ -1,5 +1,5 @@
-// A vehicle stores up to three photos in one Firestore document, which is capped at 1 MiB
-const MAX_DATA_URL_LENGTH = 300_000;
+// A vehicle stores up to four photos in one Firestore document, which is capped at 1 MiB
+const MAX_DATA_URL_LENGTH = 230_000;
 
 function loadImage(file) {
   return new Promise((resolve, reject) => {

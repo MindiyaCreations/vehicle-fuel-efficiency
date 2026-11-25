@@ -4,14 +4,16 @@ A web app for families to track vehicle fuel, running costs, renewal deadlines a
 
 ## Features
 
-- **Dashboard**: fuel cost, litres and economy, monthly charts, reminders that need attention, repairs, and a calendar. Select a vehicle to see and edit its deadlines.
+- **Home**: mileage, fuel cost and economy, monthly charts, reminders that need attention, repairs, and a calendar for the selected vehicle or all of them.
+- **Vehicles**: choose the vehicle you are driving and mark a favourite (remembered on this device).
+- **Documents**: search and download document photos and receipts.
 - **Fuel Pass**: show a vehicle's fuel pass QR code at the station.
 - **Add Bill / History**: record fill-ups and review them. Older bills can be marked as full or partial tanks.
 - **Settings**
   - **Vehicles**: add, edit and delete vehicles.
   - **Family**: share your Family ID, join another family, or leave one (up to 10 members).
   - **Calendar**: sync reminders to Google Calendar, or download an `.ics` file for Apple, Outlook and others.
-  - **General**: the family's display currency, and sign out. Changing currency relabels saved amounts; it does not convert them.
+  - **General**: light, dark or system theme, the family's display currency, and sign out. Changing currency relabels saved amounts; it does not convert them.
 
 ## How fuel economy is calculated
 

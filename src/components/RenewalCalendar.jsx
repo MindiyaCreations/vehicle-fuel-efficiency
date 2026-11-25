@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { AddToCalendarButton } from './AddToCalendarButton';
 import { createEventFromDeadline, createEventFromRepair, getAllReminderEvents } from '../utils/calendarUtils';
+import { tint } from '../utils/deadlines';
 import { formatMoney } from '../utils/currency';
 
 export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], currency, onSelectVehicle, onToggleRepair }) {
@@ -174,13 +175,13 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
   const getBadgeColor = (type) => {
     switch (type) {
       case 'revenue':
-        return '#f59e0b';
+        return 'var(--amber)';
       case 'insurance':
-        return '#3b82f6';
+        return 'var(--blue)';
       case 'emission':
-        return '#10b981';
+        return 'var(--accent)';
       case 'repair':
-        return '#ec4899';
+        return 'var(--pink)';
       default:
         return 'var(--primary)';
     }
@@ -212,7 +213,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
             style={{ 
               padding: '0.4rem 0.75rem', 
               fontSize: '0.8rem', 
-              background: 'rgba(255, 255, 255, 0.05)', 
+              background: 'var(--subtle)', 
               border: '1px solid var(--surface-border)' 
             }}
           >
@@ -224,7 +225,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
             className="btn" 
             style={{ 
               padding: '0.4rem 0.6rem', 
-              background: 'rgba(255, 255, 255, 0.05)', 
+              background: 'var(--subtle)', 
               border: '1px solid var(--surface-border)' 
             }}
             title="Previous Month"
@@ -237,7 +238,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
             className="btn" 
             style={{ 
               padding: '0.4rem 0.6rem', 
-              background: 'rgba(255, 255, 255, 0.05)', 
+              background: 'var(--subtle)', 
               border: '1px solid var(--surface-border)' 
             }}
             title="Next Month"
@@ -264,13 +265,13 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
         color: 'var(--text-secondary)',
         marginBottom: '1rem',
         padding: '0.5rem 0.75rem',
-        background: 'rgba(255, 255, 255, 0.02)',
+        background: 'var(--subtle)',
         borderRadius: '8px'
       }}>
-        <span><strong style={{ color: '#f59e0b' }}>🚗 Revenue Licence</strong></span>
-        <span><strong style={{ color: '#3b82f6' }}>🛡️ Insurance</strong></span>
-        <span><strong style={{ color: '#10b981' }}>🌿 Emission Test</strong></span>
-        <span><strong style={{ color: '#ec4899' }}>🔧 Repairs</strong></span>
+        <span><strong style={{ color: 'var(--amber)' }}>🚗 Revenue Licence</strong></span>
+        <span><strong style={{ color: 'var(--blue)' }}>🛡️ Insurance</strong></span>
+        <span><strong style={{ color: 'var(--accent)' }}>🌿 Emission Test</strong></span>
+        <span><strong style={{ color: 'var(--pink)' }}>🔧 Repairs</strong></span>
         <span><strong style={{ color: 'var(--accent)' }}>⛽ Fuel Entry</strong></span>
       </div>
 
@@ -299,7 +300,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
             display: 'grid', 
             gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', 
             gap: '4px',
-            background: 'rgba(0,0,0,0.15)',
+            background: 'var(--subtle)',
             padding: '4px',
             borderRadius: '12px'
           }}>
@@ -330,14 +331,14 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                     borderRadius: '8px',
                     cursor: 'pointer',
                     background: isSelected 
-                      ? 'rgba(59, 130, 246, 0.25)' 
+                      ? 'color-mix(in srgb, var(--primary) 25%, transparent)' 
                       : isCurrentDay 
-                        ? 'rgba(255, 255, 255, 0.08)' 
-                        : 'rgba(255, 255, 255, 0.02)',
+                        ? 'var(--subtle)' 
+                        : 'var(--subtle)',
                     border: isSelected 
                       ? '1px solid var(--primary)' 
                       : isCurrentDay 
-                        ? '1px solid rgba(255, 255, 255, 0.25)' 
+                        ? '1px solid var(--surface-border)' 
                         : '1px solid transparent',
                     display: 'flex',
                     flexDirection: 'column',
@@ -372,7 +373,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                         style={{
                           fontSize: '0.62rem',
                           padding: '1px 3px',
-                          background: `${getBadgeColor(e.type)}25`,
+                          background: tint(getBadgeColor(e.type), 15),
                           color: getBadgeColor(e.type),
                           borderRadius: '3px',
                           whiteSpace: 'nowrap',
@@ -397,7 +398,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                         style={{
                           fontSize: '0.62rem',
                           padding: '1px 3px',
-                          background: 'rgba(16, 185, 129, 0.15)',
+                          background: 'color-mix(in srgb, var(--accent) 15%, transparent)',
                           color: 'var(--accent)',
                           borderRadius: '3px',
                           whiteSpace: 'nowrap',
@@ -419,7 +420,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           {/* Selected Date Card */}
           <div style={{
-            background: 'rgba(255, 255, 255, 0.03)',
+            background: 'var(--subtle)',
             border: '1px solid var(--surface-border)',
             borderRadius: '12px',
             padding: '1.25rem'
@@ -448,7 +449,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                       key={evt.id} 
                       style={{
                         background: 'var(--surface-color)',
-                        border: `1px solid ${color}40`,
+                        border: `1px solid ${tint(color, 25)}`,
                         borderRadius: '8px',
                         padding: '0.85rem'
                       }}
@@ -461,7 +462,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                           fontSize: '0.75rem', 
                           padding: '0.2rem 0.5rem', 
                           borderRadius: '6px', 
-                          background: `${color}25`, 
+                          background: tint(color, 15), 
                           color: color, 
                           fontWeight: '600',
                           textTransform: 'capitalize'
@@ -499,7 +500,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                                 style={{
                                   padding: '0.35rem 0.65rem',
                                   fontSize: '0.8rem',
-                                  background: evt.repair.isCompleted ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                                  background: evt.repair.isCompleted ? 'color-mix(in srgb, var(--accent) 20%, transparent)' : 'var(--subtle)',
                                   color: evt.repair.isCompleted ? 'var(--accent)' : 'var(--text-primary)',
                                   border: '1px solid var(--surface-border)'
                                 }}
@@ -561,7 +562,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
 
           {/* All Deadlines & Repairs Timeline List */}
           <div style={{
-            background: 'rgba(255, 255, 255, 0.02)',
+            background: 'var(--subtle)',
             border: '1px solid var(--surface-border)',
             borderRadius: '12px',
             padding: '1.25rem'
@@ -586,7 +587,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                       alignItems: 'center',
                       padding: '0.5rem',
                       borderRadius: '6px',
-                      background: 'rgba(255, 255, 255, 0.02)',
+                      background: 'var(--subtle)',
                       border: '1px solid var(--surface-border)',
                       gap: '0.5rem'
                     }}
@@ -605,7 +606,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], curre
                         type="button" 
                         onClick={() => jumpToDate(evt.date)}
                         className="btn" 
-                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', background: 'rgba(255, 255, 255, 0.05)' }}
+                        style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', background: 'var(--subtle)' }}
                         title="View date on calendar"
                       >
                         View Date

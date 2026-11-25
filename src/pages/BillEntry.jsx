@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, addDoc, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
+import { VehiclePicker } from '../components/VehiclePicker';
+import { pickVehicleId, setSelectedVehicleId as rememberVehicle } from '../utils/vehiclePrefs';
 import { Link, useNavigate } from 'react-router-dom';
 import { Receipt, CheckCircle } from 'lucide-react';
 
@@ -43,7 +45,7 @@ export default function BillEntry() {
         setVehicles(vehicleData);
         if (vehicleData.length > 0) {
           setFormData(prev => (
-            vehicleData.some(v => v.id === prev.vehicleId) ? prev : { ...prev, vehicleId: vehicleData[0].id }
+            vehicleData.some(v => v.id === prev.vehicleId) ? prev : { ...prev, vehicleId: pickVehicleId(vehicleData) }
           ));
         }
       } catch (err) {
@@ -120,19 +122,16 @@ export default function BillEntry() {
         
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label">Vehicle</label>
-            <select 
-              name="vehicleId" 
-              value={formData.vehicleId} 
-              onChange={handleInputChange} 
-              className="form-input" 
-              required
-            >
-              {vehicles.length === 0 && <option value="">{vehiclesLoading ? 'Loading vehicles...' : 'No vehicles yet'}</option>}
-              {vehicles.map(v => (
-                <option key={v.id} value={v.id}>{v.name} ({v.model})</option>
-              ))}
-            </select>
+            <span className="form-label">Vehicle</span>
+            {vehiclesLoading ? (
+              <p className="muted-sm">Loading vehicles...</p>
+            ) : (
+              <VehiclePicker
+                vehicles={vehicles}
+                value={formData.vehicleId}
+                onChange={(vehicleId) => { rememberVehicle(vehicleId); setFormData(prev => ({ ...prev, vehicleId })); }}
+              />
+            )}
             {!vehiclesLoading && vehicles.length === 0 && !error && (
               <p className="muted-sm"><Link to="/settings/vehicles" style={{ color: 'var(--primary)' }}>Add a vehicle in Settings</Link> first.</p>
             )}

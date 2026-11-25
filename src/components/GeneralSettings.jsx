@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { AccountSettings } from './AccountSettings';
+import { getTheme, setTheme } from '../utils/theme';
 import { CURRENCIES, formatMoney } from '../utils/currency';
+
+const THEMES = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
 
 export function GeneralSettings() {
   const { currency, setCurrency } = useAuth();
+  const [theme, setThemeState] = useState(getTheme);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
@@ -28,6 +32,24 @@ export function GeneralSettings() {
   return (
     <section>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
+
+      <div className="glass-panel panel-gap">
+        <h3>Appearance</h3>
+        <p className="muted-sm">Applies to this device.</p>
+        <div className="chip-row theme-row" role="group" aria-label="Theme">
+          {THEMES.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`chip ${theme === value ? 'active' : ''}`}
+              aria-pressed={theme === value}
+              onClick={() => { setTheme(value); setThemeState(value); }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <div className="glass-panel panel-gap">
         <h3>Currency</h3>

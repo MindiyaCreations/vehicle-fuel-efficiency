@@ -112,9 +112,9 @@ export function AddToCalendarButton({
           gap: '0.4rem',
           padding: isSmall ? '0.35rem 0.65rem' : '0.5rem 0.9rem',
           fontSize: isSmall ? '0.8rem' : '0.875rem',
-          background: 'rgba(59, 130, 246, 0.15)',
+          background: 'color-mix(in srgb, var(--primary) 15%, transparent)',
           color: 'var(--primary)',
-          border: '1px solid rgba(59, 130, 246, 0.3)',
+          border: '1px solid color-mix(in srgb, var(--primary) 30%, transparent)',
           borderRadius: '8px'
         }}
         title="Add renewal reminder to your calendar"
@@ -128,12 +128,12 @@ export function AddToCalendarButton({
         <div ref={menuRef} className="calendar-menu" style={position}>
           {targetEvent && (
             <button type="button" onClick={handleGoogleCalendar}>
-              <ExternalLink size={15} color="#3b82f6" />
+              <ExternalLink size={15} color="var(--blue)" />
               <span>Google Calendar<br /><span className="muted-sm">Open and save on the web</span></span>
             </button>
           )}
           <button type="button" onClick={handleDownloadIcs}>
-            <Download size={15} color="#10b981" />
+            <Download size={15} color="var(--accent)" />
             <span>
               Apple / Outlook (.ics)<br />
               <span className="muted-sm">{targetEventsList.length > 1 ? `${targetEventsList.length} reminders` : 'Alerts 14, 7 and 3 days before'}</span>

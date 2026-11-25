@@ -8,7 +8,7 @@ export const DEADLINES = [
     prefix: 'revenueLicense',
     label: 'Revenue Licence',
     icon: '🚗',
-    color: '#f59e0b',
+    color: 'var(--amber)',
     imageLabel: 'Licence photo',
     notesPlaceholder: 'e.g. Divisional Secretariat, renewal slip'
   },
@@ -17,7 +17,7 @@ export const DEADLINES = [
     prefix: 'insurance',
     label: 'Insurance',
     icon: '🛡️',
-    color: '#3b82f6',
+    color: 'var(--blue)',
     imageLabel: 'Insurance card photo',
     notesPlaceholder: 'e.g. policy number, agent contact, comprehensive / third party'
   },
@@ -26,7 +26,7 @@ export const DEADLINES = [
     prefix: 'emissionTest',
     label: 'Emission Test',
     icon: '🌿',
-    color: '#10b981',
+    color: 'var(--accent)',
     imageLabel: 'Certificate photo',
     notesPlaceholder: 'e.g. test centre, report number'
   }
@@ -61,20 +61,20 @@ export function getDeadlineStatus(expiryDateStr, required = true) {
     return { status: 'not_set', label: expiryDateStr ? 'Invalid date' : 'Not set', color: MUTED, days: null };
   }
   if (days < 0) {
-    return { status: 'expired', label: `Expired ${-days} day${days === -1 ? '' : 's'} ago`, color: '#ef4444', days };
+    return { status: 'expired', label: `Expired ${-days} day${days === -1 ? '' : 's'} ago`, color: 'var(--danger)', days };
   }
-  if (days === 0) return { status: 'expiring_today', label: 'Expires today', color: '#f97316', days };
-  if (days <= 7) return { status: 'urgent', label: `${days} day${days === 1 ? '' : 's'} left`, color: '#f97316', days };
-  if (days <= 30) return { status: 'expiring_soon', label: `${days} days left`, color: '#f59e0b', days };
-  return { status: 'valid', label: `Valid · ${days} days left`, color: '#10b981', days };
+  if (days === 0) return { status: 'expiring_today', label: 'Expires today', color: 'var(--orange)', days };
+  if (days <= 7) return { status: 'urgent', label: `${days} day${days === 1 ? '' : 's'} left`, color: 'var(--orange)', days };
+  if (days <= 30) return { status: 'expiring_soon', label: `${days} days left`, color: 'var(--amber)', days };
+  return { status: 'valid', label: `Valid · ${days} days left`, color: 'var(--accent)', days };
 }
 
 export function getRepairStatus(dueDateStr) {
   const days = daysUntil(dueDateStr);
   if (days === null) return null;
-  if (days < 0) return { label: `Overdue by ${-days}d`, color: '#ef4444', days };
-  if (days === 0) return { label: 'Due today', color: '#f97316', days };
-  if (days <= 7) return { label: `Due in ${days}d`, color: '#f97316', days };
+  if (days < 0) return { label: `Overdue by ${-days}d`, color: 'var(--danger)', days };
+  if (days === 0) return { label: 'Due today', color: 'var(--orange)', days };
+  if (days <= 7) return { label: `Due in ${days}d`, color: 'var(--orange)', days };
   return { label: `Due in ${days}d`, color: MUTED, days };
 }
 
@@ -114,7 +114,7 @@ export function getActiveReminders(vehicles, repairs) {
       icon: '🔧',
       dueDate: repair.dueDate,
       notes: repair.notes || (repair.dueMileage ? `Target mileage: ${repair.dueMileage} km` : ''),
-      status: isDueSoon ? status : { label: 'High priority', color: '#f97316', days: status?.days ?? 7 },
+      status: isDueSoon ? status : { label: 'High priority', color: 'var(--orange)', days: status?.days ?? 7 },
       repair,
       vehicle
     });

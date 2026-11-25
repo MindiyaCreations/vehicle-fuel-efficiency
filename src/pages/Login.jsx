@@ -120,8 +120,8 @@ export default function Login() {
         
         {error && (
           <div style={{ 
-            color: 'white', 
-            background: 'var(--danger, #ef4444)', 
+            color: 'var(--on-fill)', 
+            background: 'var(--danger)', 
             padding: '1rem', 
             borderRadius: '10px', 
             marginBottom: '1.5rem', 

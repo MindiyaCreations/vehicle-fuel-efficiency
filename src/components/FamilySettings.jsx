@@ -131,7 +131,7 @@ export function FamilySettings() {
     <section>
       {error && (
         <div style={{ 
-          color: 'white', 
+          color: 'var(--on-fill)', 
           background: 'var(--danger)', 
           padding: '1rem', 
           borderRadius: '8px', 
@@ -143,7 +143,7 @@ export function FamilySettings() {
 
       {success && (
         <div style={{ 
-          color: 'white', 
+          color: 'var(--on-fill)', 
           background: 'var(--accent)', 
           padding: '1rem', 
           borderRadius: '8px', 
@@ -167,7 +167,7 @@ export function FamilySettings() {
           display: 'flex', 
           alignItems: 'center', 
           gap: '1rem', 
-          background: 'rgba(0, 0, 0, 0.25)', 
+          background: 'var(--subtle)', 
           padding: '0.75rem 1rem', 
           borderRadius: '8px',
           border: '1px solid var(--surface-border)',
@@ -217,11 +217,11 @@ export function FamilySettings() {
           <span style={{ 
             fontSize: '0.875rem', 
             fontWeight: '600', 
-            background: 'rgba(59, 130, 246, 0.15)', 
+            background: 'color-mix(in srgb, var(--primary) 15%, transparent)', 
             color: 'var(--primary)',
             padding: '0.35rem 0.75rem', 
             borderRadius: '16px',
-            border: '1px solid rgba(59, 130, 246, 0.3)'
+            border: '1px solid color-mix(in srgb, var(--primary) 30%, transparent)'
           }}>
             {familyMembers.length} / 10 Members
           </span>
@@ -242,7 +242,7 @@ export function FamilySettings() {
                   alignItems: 'center', 
                   padding: '1rem', 
                   borderBottom: '1px solid var(--surface-border)',
-                  backgroundColor: isCurrent ? 'rgba(59, 130, 246, 0.06)' : 'transparent',
+                  backgroundColor: isCurrent ? 'color-mix(in srgb, var(--primary) 6%, transparent)' : 'transparent',
                   borderRadius: '8px'
                 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -268,7 +268,7 @@ export function FamilySettings() {
                             fontSize: '0.75rem', 
                             padding: '0.15rem 0.5rem', 
                             background: 'var(--primary)', 
-                            color: 'white', 
+                            color: 'var(--on-fill)', 
                             borderRadius: '10px' 
                           }}>
                             You
@@ -298,7 +298,7 @@ export function FamilySettings() {
           gap: '0.75rem', 
           marginTop: '1.5rem', 
           padding: '1rem', 
-          backgroundColor: 'rgba(255, 255, 255, 0.03)', 
+          backgroundColor: 'var(--subtle)', 
           borderRadius: '8px', 
           fontSize: '0.85rem', 
           color: 'var(--text-secondary)',
@@ -319,7 +319,7 @@ export function FamilySettings() {
               disabled={loadingAction}
               className="btn"
               style={{ 
-                background: 'rgba(239, 68, 68, 0.15)', 
+                background: 'color-mix(in srgb, var(--danger) 15%, transparent)', 
                 color: 'var(--danger)', 
                 border: '1px solid var(--danger)',
                 fontSize: '0.875rem'

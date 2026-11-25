@@ -12,6 +12,8 @@ const FuelPass = lazy(() => import('./pages/FuelPass'));
 const BillEntry = lazy(() => import('./pages/BillEntry'));
 const History = lazy(() => import('./pages/History'));
 const UpdateOldBills = lazy(() => import('./pages/UpdateOldBills'));
+const Vehicles = lazy(() => import('./pages/Vehicles'));
+const Documents = lazy(() => import('./pages/Documents'));
 const Settings = lazy(() => import('./pages/Settings'));
 const VehicleSettings = named(() => import('./components/VehicleSettings'), 'VehicleSettings');
 const FamilySettings = named(() => import('./components/FamilySettings'), 'FamilySettings');
@@ -31,6 +33,8 @@ function App() {
             </ProtectedRoute>
           }>
             <Route index element={<Dashboard />} />
+            <Route path="vehicles" element={<Vehicles />} />
+            <Route path="documents" element={<Documents />} />
             <Route path="pass" element={<FuelPass />} />
             <Route path="bill" element={<BillEntry />} />
             <Route path="history" element={<History />} />

@@ -87,3 +87,11 @@ export function getFuelTotals(monthlyData) {
     kml: liters > 0 ? sum('distanceDriven') / liters : null
   };
 }
+
+/** Odometer on the most recent bill that has one, or null. */
+export function getMileage(bills) {
+  const latest = bills
+    .filter((bill) => readOdometer(bill) !== null)
+    .sort((a, b) => new Date(b.datetime) - new Date(a.datetime))[0];
+  return latest ? readOdometer(latest) : null;
+}

@@ -3,39 +3,51 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, query, where } from 'firebase/firestore';
 import {
-  Activity, AlertTriangle, BarChart3, Calendar as CalendarIcon, Car, CheckCircle2, Circle,
-  Edit3, FileText, Fuel, Plus, Trash2, Wallet, Wrench, X
+  AlertTriangle, BarChart3, Calendar as CalendarIcon, Car, CheckCircle2, ChevronLeft, ChevronRight, Circle, Droplets,
+  Edit3, FileText, Fuel, Gauge, History, Leaf, Plus, QrCode, ShieldCheck, Trash2, Wallet, Wrench, X
 } from 'lucide-react';
 import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { AddToCalendarButton } from '../components/AddToCalendarButton';
 import { RenewalCalendar } from '../components/RenewalCalendar';
 import { VehicleForm } from '../components/VehicleForm';
+import { VehiclePicker } from '../components/VehiclePicker';
 import { createEventFromDeadline, createEventFromRepair, getAllReminderEvents } from '../utils/calendarUtils';
 import { formatMoney } from '../utils/currency';
 import { DEADLINES, getActiveReminders, getDeadlineStatus, getRepairStatus, isDeadlineRequired, tint } from '../utils/deadlines';
-import { getFuelTotals, getMonthlyFuelData } from '../utils/fuelEconomy';
+import { getFuelTotals, getMileage, getMonthlyFuelData } from '../utils/fuelEconomy';
+import { pickVehicleId, setSelectedVehicleId } from '../utils/vehiclePrefs';
 
 const FuelCharts = lazy(() => import('../components/FuelCharts'));
 
 const REMINDER_PREVIEW_COUNT = 3;
 const EMPTY_REPAIR = { title: '', dueDate: '', dueMileage: '', priority: 'medium', estimatedCost: '', notes: '' };
-const PRIORITY_COLORS = { high: '#ef4444', medium: '#f59e0b', low: '#3b82f6' };
+const PRIORITY_COLORS = { high: 'var(--danger)', medium: 'var(--amber)', low: 'var(--blue)' };
 
 function Badge({ color, children }) {
   return <span className="badge" style={{ color, background: tint(color, 16) }}>{children}</span>;
 }
 
-function StatCard({ icon, color, label, value }) {
+function InfoTile({ icon, label, value, color }) {
   return (
-    <div className="glass-panel stat-card">
-      <span className="icon-tile" style={{ color, background: tint(color, 18) }}>{icon}</span>
-      <div>
-        <div className="muted-sm">{label}</div>
-        <div className="stat-value">{value}</div>
-      </div>
+    <div className="info-tile">
+      {icon}
+      <span className="muted-sm">{label}</span>
+      <strong style={{ color }}>{value}</strong>
     </div>
   );
+}
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/** Short status for a tile, e.g. Active / 5 days left / Expired */
+function getTileStatus(vehicle, prefix, type) {
+  const st = getDeadlineStatus(vehicle[`${prefix}Expiry`], isDeadlineRequired(vehicle, type));
+  const label = { valid: 'Active', expired: 'Expired' }[st.status] || st.label;
+  return { value: label, color: ['valid', 'exempt', 'not_set'].includes(st.status) ? undefined : st.color };
 }
 
 function RepairForm({ onSubmit, onCancel, currency }) {
@@ -110,7 +122,7 @@ export default function Dashboard() {
   const [allRepairs, setRepairs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [selectedId, setSelectedId] = useState('all');
+  const [selectedId, setSelectedId] = useState(''); // '' until loaded, then a vehicle id or 'all'
   const [tab, setTab] = useState('analytics'); // 'analytics' | 'calendar'
   const [isEditing, setIsEditing] = useState(false);
   const [showAddRepair, setShowAddRepair] = useState(false);
@@ -129,6 +141,7 @@ export default function Dashboard() {
         if (cancelled) return;
         rData.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
         setVehicles(vData);
+        setSelectedId((prev) => prev || pickVehicleId(vData));
         setBills(bData);
         setRepairs(rData);
         setError('');
@@ -165,6 +178,7 @@ export default function Dashboard() {
 
   const selectVehicle = (id) => {
     setSelectedId(id);
+    if (id !== 'all') setSelectedVehicleId(id);
     setIsEditing(false);
     setShowAddRepair(false);
     window.scrollTo({ top: 0 });
@@ -231,27 +245,50 @@ export default function Dashboard() {
   const vehicleRepairs = selectedVehicle ? repairs.filter((r) => r.vehicleId === selectedVehicle.id) : [];
   const pendingRepairs = vehicleRepairs.filter((r) => !r.isCompleted);
   const completedRepairs = vehicleRepairs.filter((r) => r.isCompleted);
+  const firstName = (currentUser?.displayName || '').split(' ')[0];
+  const vehicleBills = selectedVehicle ? bills.filter((b) => b.vehicleId === selectedVehicle.id) : [];
+  const mileage = getMileage(vehicleBills);
+  const documentCount = selectedVehicle
+    ? DEADLINES.filter((d) => selectedVehicle[`${d.prefix}ImageUrl`] && isDeadlineRequired(selectedVehicle, d.type)).length
+      + vehicleBills.filter((b) => b.receiptUrl).length
+    : 0;
+  const stepVehicle = (step) => {
+    const index = vehicles.findIndex((v) => v.id === selectedId);
+    selectVehicle(vehicles[(index + step + vehicles.length) % vehicles.length].id);
+  };
   const visibleReminders = showAllReminders ? reminders : reminders.slice(0, REMINDER_PREVIEW_COUNT);
 
   return (
     <div className="container animate-fade-in">
-      <div className="page-head">
-        <h2><Car size={28} color="var(--primary)" /> Dashboard</h2>
+      <div className="page-head intro">
+        <div>
+          <h2>{getGreeting()}{firstName ? `, ${firstName}` : ''}.</h2>
+          {vehicles.length > 0 && <p>Here&rsquo;s what&rsquo;s happening {selectedVehicle ? `with your ${selectedVehicle.name}` : 'across your vehicles'}.</p>}
+        </div>
         {vehicles.length > 0 && (
           <div className="btn-row">
-            <select
-              className="form-input vehicle-select"
-              aria-label="Vehicle"
-              value={selectedVehicle ? selectedId : 'all'}
-              onChange={(e) => selectVehicle(e.target.value)}
-            >
-              <option value="all">All vehicles ({vehicles.length})</option>
-              {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name} ({v.model})</option>)}
-            </select>
-            <Link to="/bill" className="btn btn-primary"><Plus size={18} /> Add bill</Link>
+            <Link to="/bill" className="btn btn-primary btn-sm"><Plus size={16} /> Add bill</Link>
+            <Link to="/pass" className="btn btn-secondary btn-sm"><QrCode size={16} /> Fuel pass</Link>
+            <Link to="/history" className="btn btn-secondary btn-sm"><History size={16} /> History</Link>
           </div>
         )}
       </div>
+
+      {vehicles.length > 0 && (
+        <VehiclePicker vehicles={vehicles} value={selectedVehicle ? selectedId : 'all'} onChange={selectVehicle} allLabel={`All vehicles (${vehicles.length})`} />
+      )}
+
+      {selectedVehicle && (
+        <div className="hero">
+          {selectedVehicle.photoUrl ? <img src={selectedVehicle.photoUrl} alt={selectedVehicle.name} /> : <Car size={150} strokeWidth={0.9} />}
+          {vehicles.length > 1 && (
+            <div className="hero-switch">
+              <button type="button" onClick={() => stepVehicle(-1)} aria-label="Previous vehicle"><ChevronLeft size={22} /></button>
+              <button type="button" onClick={() => stepVehicle(1)} aria-label="Next vehicle"><ChevronRight size={22} /></button>
+            </div>
+          )}
+        </div>
+      )}
 
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
@@ -262,6 +299,26 @@ export default function Dashboard() {
           <Link to="/settings/vehicles" className="btn btn-primary">Go to vehicle settings</Link>
         </div>
       )}
+
+      {vehicles.length > 0 && <h3>{selectedVehicle ? 'Car information' : 'Overview'}</h3>}
+      <div className="info-grid">
+        {selectedVehicle && (
+          <>
+            <InfoTile icon={<Gauge size={26} strokeWidth={1.6} />} label="Mileage" value={mileage === null ? 'Not recorded' : `${mileage.toLocaleString()} km`} />
+            <InfoTile icon={<Wrench size={26} strokeWidth={1.6} />} label="Services done" value={completedRepairs.length} />
+          </>
+        )}
+        <InfoTile icon={<Fuel size={26} strokeWidth={1.6} />} label="Average fuel" value={totals.kml === null ? 'Not enough data' : `${totals.kml.toFixed(2)} km/L`} />
+        <InfoTile icon={<Wallet size={26} strokeWidth={1.6} />} label="Total fuel cost" value={formatMoney(totals.cost, currency)} />
+        <InfoTile icon={<Droplets size={26} strokeWidth={1.6} />} label="Total fuel" value={`${totals.liters.toFixed(2)} L`} />
+        {selectedVehicle && (
+          <>
+            <InfoTile icon={<ShieldCheck size={26} strokeWidth={1.6} />} label="Insurance" {...getTileStatus(selectedVehicle, 'insurance', 'insurance')} />
+            <InfoTile icon={<Leaf size={26} strokeWidth={1.6} />} label="Emission test" {...getTileStatus(selectedVehicle, 'emissionTest', 'emission')} />
+          </>
+        )}
+        {selectedVehicle && <InfoTile icon={<FileText size={26} strokeWidth={1.6} />} label="Documents" value={`${documentCount} saved`} />}
+      </div>
 
       {reminders.length > 0 && (
         <section className="glass-panel panel-gap reminder-panel">
@@ -298,12 +355,6 @@ export default function Dashboard() {
           </div>
         </section>
       )}
-
-      <div className="stat-grid">
-        <StatCard icon={<Wallet size={22} />} color="#3b82f6" label="Total fuel cost" value={formatMoney(totals.cost, currency)} />
-        <StatCard icon={<Activity size={22} />} color="#a855f7" label="Average economy" value={totals.kml === null ? 'Not enough data' : `${totals.kml.toFixed(2)} km/L`} />
-        <StatCard icon={<Fuel size={22} />} color="#10b981" label="Total fuel" value={`${totals.liters.toFixed(2)} L`} />
-      </div>
 
       {selectedVehicle && (
         <>
@@ -356,7 +407,7 @@ export default function Dashboard() {
 
           <section className="glass-panel panel-gap">
             <div className="row-between section-head">
-              <h3><Wrench size={20} color="#ec4899" /> Repairs and maintenance</h3>
+              <h3><Wrench size={20} color="var(--pink)" /> Repairs and maintenance</h3>
               {!showAddRepair && (
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAddRepair(true)}><Plus size={15} /> Add reminder</button>
               )}
@@ -425,7 +476,7 @@ export default function Dashboard() {
                 <button key={v.id} type="button" className="card card-button" onClick={() => selectVehicle(v.id)}>
                   <span className="row-between">
                     <strong>{v.name} ({v.model})</strong>
-                    {pending > 0 && <Badge color="#ec4899">{pending} repair{pending === 1 ? '' : 's'}</Badge>}
+                    {pending > 0 && <Badge color="var(--pink)">{pending} repair{pending === 1 ? '' : 's'}</Badge>}
                   </span>
                   <span className="vehicle-deadlines">
                     {DEADLINES.map(({ type, prefix, label, icon }) => {

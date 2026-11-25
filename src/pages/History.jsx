@@ -47,7 +47,7 @@ export default function History() {
         <h2 style={{ margin: 0 }}>Bill History</h2>
       </div>
 
-      <div className="glass-panel" style={{ marginBottom: '1.5rem', background: 'rgba(59, 130, 246, 0.1)', border: '1px solid var(--primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="glass-panel" style={{ marginBottom: '1.5rem', background: 'color-mix(in srgb, var(--primary) 10%, transparent)', border: '1px solid var(--primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h4 style={{ margin: '0 0 0.5rem 0' }}>Update Old Data</h4>
           <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>You can now mark your older bills as Full Tank or Partial to improve efficiency calculation.</p>
