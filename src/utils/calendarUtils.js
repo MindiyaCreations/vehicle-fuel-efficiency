@@ -7,6 +7,8 @@
  * - Day of expiration / due date
  */
 
+import { formatMoney } from './currency.js';
+
 /**
  * Format a Date object to YYYYMMDD
  */
@@ -57,7 +59,7 @@ export function createEventFromDeadline(vehicle, deadlineType) {
   return null;
 }
 
-export function createEventFromRepair(repair, vehicle) {
+export function createEventFromRepair(repair, vehicle, currency) {
   if (!repair?.dueDate) return null;
   const vName = vehicle?.name || 'Vehicle';
   return {
@@ -68,7 +70,7 @@ export function createEventFromRepair(repair, vehicle) {
       `Vehicle: ${vName} (${vehicle?.model || ''})`,
       repair.priority ? `Priority: ${repair.priority.toUpperCase()}` : null,
       repair.dueMileage ? `Target Mileage: ${repair.dueMileage} km` : null,
-      repair.estimatedCost ? `Estimated Cost: $${repair.estimatedCost}` : null,
+      repair.estimatedCost ? `Estimated Cost: ${formatMoney(repair.estimatedCost, currency)}` : null,
       repair.notes ? `Notes: ${repair.notes}` : null
     ].filter(Boolean).join('\n'),
     vehicleName: vName,
@@ -99,6 +101,21 @@ export function getAllEventsForVehicles(vehicles) {
 }
 
 /**
+ * Deadlines for every vehicle plus pending repairs that have a due date.
+ * Repairs whose vehicle was deleted are left out.
+ */
+export function getAllReminderEvents(vehicles, repairs, currency) {
+  const events = getAllEventsForVehicles(vehicles);
+  repairs.forEach((repair) => {
+    const vehicle = vehicles.find((v) => v.id === repair.vehicleId);
+    if (!vehicle || repair.isCompleted) return;
+    const event = createEventFromRepair(repair, vehicle, currency);
+    if (event) events.push(event);
+  });
+  return events;
+}
+
+/**
  * Generate Google Calendar URL for an event
  */
 export function getGoogleCalendarUrl(event) {
@@ -122,7 +139,7 @@ export function getGoogleCalendarUrl(event) {
       event.notes ? `Reminder Notes:\n${event.notes}` : null,
       '',
       `Tracked via FuelTrack App`
-    ].filter(Boolean).join('\n');
+    ].filter((line) => line !== null).join('\n');
 
     const params = new URLSearchParams({
       action: 'TEMPLATE',
@@ -136,6 +153,26 @@ export function getGoogleCalendarUrl(event) {
     console.error('Error generating Google Calendar URL:', err);
     return null;
   }
+}
+
+// RFC 5545: escape text values, and fold lines longer than 75 octets
+const escapeIcsText = (text) =>
+  String(text).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+
+function foldIcsLine(line) {
+  const encoder = new TextEncoder();
+  let out = '';
+  let bytes = 0;
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > 74) {
+      out += '\r\n ';
+      bytes = 1;
+    }
+    out += char;
+    bytes += size;
+  }
+  return out;
 }
 
 /**
@@ -153,8 +190,8 @@ export function generateIcsForEvents(events) {
     const start = new Date(Date.UTC(y, m - 1, d));
     const end = new Date(Date.UTC(y, m - 1, d + 1));
     const uid = `evt-${evt.id || Date.now()}-${toIcsDate(start)}@fueltrack`;
-    const summary = (evt.title || 'Vehicle Reminder').trim();
-    const cleanNotes = (evt.notes || 'No details provided.').replace(/\r?\n/g, '\\n');
+    const summary = escapeIcsText((evt.title || 'Vehicle Reminder').trim());
+    const cleanNotes = escapeIcsText(evt.notes || 'No details provided.');
     const description = `${summary}\\nDue Date: ${evt.date}\\n\\nDetails:\\n${cleanNotes}\\n\\nFuelTrack App`;
 
     return [
@@ -201,7 +238,7 @@ export function generateIcsForEvents(events) {
     'METHOD:PUBLISH',
     ...eventBlocks,
     'END:VCALENDAR'
-  ].join('\r\n');
+  ].join('\r\n').split('\r\n').map(foldIcsLine).join('\r\n') + '\r\n';
 }
 
 /**

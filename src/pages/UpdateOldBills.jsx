@@ -12,6 +12,7 @@ export default function UpdateOldBills() {
   const [vehicles, setVehicles] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [changedIds, setChangedIds] = useState(() => new Set());
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
@@ -49,21 +50,25 @@ export default function UpdateOldBills() {
   }, [currentUser, familyMembers]);
 
   const handleToggle = (id) => {
+    setChangedIds(prev => new Set(prev).add(id));
     setBills(bills.map(b => b.id === id ? { ...b, isFullTank: !b.isFullTank } : b));
   };
+
+  useEffect(() => {
+    if (!success) return undefined;
+    const timer = setTimeout(() => navigate('/history'), 2000);
+    return () => clearTimeout(timer);
+  }, [success, navigate]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      for (const bill of bills) {
+      for (const bill of bills.filter(b => changedIds.has(b.id))) {
         await updateDoc(doc(db, 'bills', bill.id), {
           isFullTank: bill.isFullTank
         });
       }
       setSuccess(true);
-      setTimeout(() => {
-        navigate('/history');
-      }, 2000);
     } catch (err) {
       console.error("Error updating bills:", err);
       alert("Failed to update bills.");
@@ -123,7 +128,7 @@ export default function UpdateOldBills() {
                         />
                       </td>
                       <td style={{ padding: '1rem' }}>{new Date(bill.datetime).toLocaleString()}</td>
-                      <td style={{ padding: '1rem' }}>{vehicles[bill.vehicleId] || 'Unknown'}</td>
+                      <td style={{ padding: '1rem' }}>{vehicles[bill.vehicleId] || 'Deleted vehicle'}</td>
                       <td style={{ padding: '1rem' }}>{bill.liters} L</td>
                       <td style={{ padding: '1rem' }}>{bill.totalDistance}</td>
                     </tr>

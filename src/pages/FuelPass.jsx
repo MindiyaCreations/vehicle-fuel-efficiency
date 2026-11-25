@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
 import { collection, getDocs, query, where, doc, updateDoc } from 'firebase/firestore';
@@ -23,7 +24,7 @@ export default function FuelPass() {
         
         setVehicles(vData);
         if (vData.length > 0) {
-          setSelectedVehicleId(vData[0].id);
+          setSelectedVehicleId(prev => (vData.some(v => v.id === prev) ? prev : vData[0].id));
         }
         setLoading(false);
       } catch (err) {
@@ -75,8 +76,10 @@ export default function FuelPass() {
         alignItems: 'center',
         gap: '1.5rem'
       }}>
-        {vehicles.length === 0 ? (
-          <p style={{ color: 'var(--text-secondary)' }}>Please add a vehicle in the Dashboard first.</p>
+        {loading ? (
+          <p>Loading your pass...</p>
+        ) : vehicles.length === 0 ? (
+          <p><Link to="/settings/vehicles" style={{ color: 'var(--primary)' }}>Add a vehicle in Settings</Link> first.</p>
         ) : (
           <>
             <div style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -84,7 +87,7 @@ export default function FuelPass() {
               <select 
                 className="form-input" 
                 value={selectedVehicleId}
-                onChange={(e) => setSelectedVehicleId(e.target.value)}
+                onChange={(e) => { setSelectedVehicleId(e.target.value); setNewQrUrl(''); }}
                 style={{ flex: 1 }}
               >
                 {vehicles.map(v => (
@@ -95,9 +98,7 @@ export default function FuelPass() {
             
             <p style={{ color: 'var(--text-secondary)', margin: 0 }}>Show this pass at the fuel station.</p>
 
-            {loading ? (
-              <div>Loading your pass...</div>
-            ) : qrUrl ? (
+            {qrUrl ? (
               <div style={{ background: 'white', padding: '1rem', borderRadius: '16px', display: 'inline-block' }}>
                 <img 
                   src={qrUrl} 
@@ -125,7 +126,7 @@ export default function FuelPass() {
             )}
 
             {/* Compliance Deadlines and Calendar Add */}
-            {selectedVehicle && (selectedVehicle.revenueLicenseExpiry || selectedVehicle.insuranceExpiry || selectedVehicle.emissionTestExpiry) && (
+            {selectedVehicle && (selectedVehicle.revenueLicenseExpiry || selectedVehicle.insuranceExpiry || (selectedVehicle.requiresEmissionTest !== false && selectedVehicle.emissionTestExpiry)) && (
               <div style={{
                 background: 'rgba(255, 255, 255, 0.03)',
                 border: '1px solid var(--surface-border)',

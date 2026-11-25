@@ -1,16 +1,89 @@
-# React + Vite
+# FuelTrack
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A web app for families to track vehicle fuel, running costs, renewal deadlines and repairs.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Dashboard**: fuel cost, litres and economy, monthly charts, reminders that need attention, repairs, and a calendar. Select a vehicle to see and edit its deadlines.
+- **Fuel Pass**: show a vehicle's fuel pass QR code at the station.
+- **Add Bill / History**: record fill-ups and review them. Older bills can be marked as full or partial tanks.
+- **Settings**
+  - **Vehicles**: add, edit and delete vehicles.
+  - **Family**: share your Family ID, join another family, or leave one (up to 10 members).
+  - **Calendar**: sync reminders to Google Calendar, or download an `.ics` file for Apple, Outlook and others.
+  - **General**: the family's display currency, and sign out. Changing currency relabels saved amounts; it does not convert them.
 
-## React Compiler
+## How fuel economy is calculated
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+FuelTrack uses the full-tank method, separately for each vehicle:
 
-## Expanding the Oxlint configuration
+```
+km/L = distance between two full tanks / all fuel added after the first one, including the second fill
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- Partial fills count towards the next full tank.
+- An interval counts in the month of the full tank that ends it.
+- The average is total distance divided by total fuel, so longer intervals weigh more.
+- A full tank with no odometer reading, or one that does not fit the readings around it, is skipped; its fuel stays in the interval.
+- A vehicle needs at least two full tanks before it has a figure. Bills with no full/partial mark count as full.
+
+## Setup
+
+Requires a current Node.js LTS release and a Firebase project.
+
+1. In Firebase, enable **Google** under Authentication and create a **Firestore** database.
+2. Create `.env` in the project root:
+
+   ```
+   VITE_FIREBASE_API_KEY=
+   VITE_FIREBASE_AUTH_DOMAIN=
+   VITE_FIREBASE_PROJECT_ID=
+   VITE_FIREBASE_STORAGE_BUCKET=
+   VITE_FIREBASE_MESSAGING_SENDER_ID=
+   VITE_FIREBASE_APP_ID=
+   ```
+
+3. Install and start:
+
+   ```
+   npm install
+   npm run dev
+   ```
+
+### Google Calendar sync
+
+In the Google Cloud project behind your Firebase project:
+
+1. Enable the **Google Calendar API**.
+2. Add the scope `https://www.googleapis.com/auth/calendar.events` to the OAuth consent screen.
+3. While the consent screen is in testing, add each family member as a test user. Google must verify the app before it is opened to everyone.
+
+Access lasts about an hour and is not stored, so syncing happens when you press the button, not in the background. The `.ics` download needs no setup.
+
+### Firestore collections
+
+| Collection | Contents |
+| --- | --- |
+| `users` | Profile and `familyId` |
+| `families` | `members` and `currency` |
+| `vehicles` | Vehicle details, deadlines and document photos |
+| `bills` | Fuel fill-ups |
+| `repairs` | Repair and maintenance reminders |
+
+Security rules are not kept in this repository. They must let family members read each other's `vehicles`, `bills` and `repairs`, and update `currency` on their own family document.
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Build to `dist` |
+| `npm run preview` | Serve the build locally |
+| `npm run lint` | Run Oxlint |
+
+## Deploy
+
+```
+npm run build
+firebase deploy --only hosting
+```

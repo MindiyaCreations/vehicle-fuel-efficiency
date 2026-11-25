@@ -14,7 +14,7 @@ export default function Login() {
 
   useEffect(() => {
     if (currentUser) {
-      navigate('/');
+      navigate('/', { replace: true });
     }
   }, [currentUser, navigate]);
 
@@ -24,7 +24,7 @@ export default function Login() {
     getRedirectResult(auth, browserPopupRedirectResolver)
       .then((result) => {
         if (result?.user && isMounted) {
-          navigate('/');
+          navigate('/', { replace: true });
         }
       })
       .catch((err) => {
@@ -80,7 +80,7 @@ export default function Login() {
       setError('');
       setLoading(true);
       await signInWithGoogle();
-      navigate('/');
+      navigate('/', { replace: true });
     } catch (err) {
       console.error("Sign-in error details:", err);
       // If popup was blocked, automatically try redirect fallback

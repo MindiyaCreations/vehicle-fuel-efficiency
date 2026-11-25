@@ -8,9 +8,10 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { AddToCalendarButton } from './AddToCalendarButton';
-import { createEventFromDeadline, createEventFromRepair, getAllEventsForVehicles } from '../utils/calendarUtils';
+import { createEventFromDeadline, createEventFromRepair, getAllReminderEvents } from '../utils/calendarUtils';
+import { formatMoney } from '../utils/currency';
 
-export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSelectVehicle, onToggleRepair }) {
+export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], currency, onSelectVehicle, onToggleRepair }) {
   const today = new Date();
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(today.getMonth()); // 0 - 11
@@ -149,16 +150,11 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSel
   // All upcoming events sorted
   const allUpcomingEvents = [];
   Object.values(eventsByDate).forEach((list) => {
-    list.forEach((e) => allUpcomingEvents.push(e));
+    list.forEach((e) => { if (!e.isCompleted) allUpcomingEvents.push(e); });
   });
   allUpcomingEvents.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  const allCalendarExportEvents = getAllEventsForVehicles(vehicles);
-  repairs.forEach((r) => {
-    const v = vehicles.find((item) => item.id === r.vehicleId);
-    const rEvt = createEventFromRepair(r, v);
-    if (rEvt) allCalendarExportEvents.push(rEvt);
-  });
+  const allCalendarExportEvents = getAllReminderEvents(vehicles, repairs, currency);
 
   const getBadgeIcon = (type) => {
     switch (type) {
@@ -278,12 +274,12 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSel
         <span><strong style={{ color: 'var(--accent)' }}>⛽ Fuel Entry</strong></span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+      <div className="calendar-grid">
         {/* Monthly Calendar Grid */}
         <div>
           <div style={{ 
             display: 'grid', 
-            gridTemplateColumns: 'repeat(7, 1fr)', 
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', 
             textAlign: 'center', 
             fontWeight: '600', 
             fontSize: '0.8rem', 
@@ -301,7 +297,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSel
 
           <div style={{ 
             display: 'grid', 
-            gridTemplateColumns: 'repeat(7, 1fr)', 
+            gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', 
             gap: '4px',
             background: 'rgba(0,0,0,0.15)',
             padding: '4px',
@@ -409,7 +405,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSel
                           textOverflow: 'ellipsis'
                         }}
                       >
-                        ⛽ ${dayBills.reduce((s, b) => s + (b.cost || 0), 0).toFixed(0)}
+                        ⛽ {formatMoney(dayBills.reduce((s, b) => s + (b.cost || 0), 0), currency, { maximumFractionDigits: 0, minimumFractionDigits: 0 })}
                       </div>
                     )}
                   </div>
@@ -492,7 +488,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSel
                         {evt.repair ? (
                           <>
                             <AddToCalendarButton 
-                              event={createEventFromRepair(evt.repair, evt.vehicle)} 
+                              event={createEventFromRepair(evt.repair, evt.vehicle, currency)} 
                               size="small" 
                             />
                             {onToggleRepair && (
@@ -541,18 +537,22 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSel
                   );
                 })}
               </div>
-            ) : selectedBills.length > 0 ? (
+            ) : null}
+
+            {selectedBills.length > 0 && (
               <div>
                 <p style={{ margin: '0 0 0.5rem 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                   Fuel entries on this day:
                 </p>
                 {selectedBills.map((b) => (
                   <div key={b.id} style={{ fontSize: '0.85rem', padding: '0.4rem 0', borderBottom: '1px solid var(--surface-border)' }}>
-                    ⛽ {b.liters}L - ${b.cost} ({b.paymentMethod || 'Cash'})
+                    ⛽ {b.liters} L - {formatMoney(b.cost, currency)} ({b.paymentMethod || 'Cash'})
                   </div>
                 ))}
               </div>
-            ) : (
+            )}
+
+            {selectedDayEvents.length === 0 && selectedBills.length === 0 && (
               <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                 No deadlines or fuel fill-ups on this day.
               </p>
@@ -611,7 +611,7 @@ export function RenewalCalendar({ vehicles = [], bills = [], repairs = [], onSel
                         View Date
                       </button>
                       <AddToCalendarButton 
-                        event={evt.repair ? createEventFromRepair(evt.repair, evt.vehicle) : createEventFromDeadline(evt.vehicle, evt.type)} 
+                        event={evt.repair ? createEventFromRepair(evt.repair, evt.vehicle, currency) : createEventFromDeadline(evt.vehicle, evt.type)} 
                         size="small" 
                       />
                     </div>

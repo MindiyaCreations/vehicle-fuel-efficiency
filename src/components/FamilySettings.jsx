@@ -2,9 +2,9 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { db } from '../firebase';
 import { doc, getDoc } from 'firebase/firestore';
-import { Users, UserPlus, Copy, Check, LogOut, Shield, Info } from 'lucide-react';
+import { UserPlus, Copy, Check, LogOut, Shield, Info } from 'lucide-react';
 
-export default function Family() {
+export function FamilySettings() {
   const { 
     currentUser, 
     familyId, 
@@ -71,11 +71,15 @@ export default function Family() {
     return () => { isMounted = false; };
   }, [familyMembers, currentUser]);
 
-  const handleCopyFamilyId = () => {
+  const handleCopyFamilyId = async () => {
     if (!familyId) return;
-    navigator.clipboard.writeText(familyId);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    try {
+      await navigator.clipboard.writeText(familyId);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setError('Could not copy automatically. Select the Family ID and copy it manually.');
+    }
   };
 
   const handleJoinFamily = async (e) => {
@@ -124,12 +128,7 @@ export default function Family() {
   const isSoloPersonalFamily = familyId === currentUser?.uid && familyMembers.length <= 1;
 
   return (
-    <div className="container animate-fade-in">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '2rem' }}>
-        <Users size={32} color="var(--primary)" />
-        <h2 style={{ margin: 0 }}>Family Group Management</h2>
-      </div>
-
+    <section>
       {error && (
         <div style={{ 
           color: 'white', 
@@ -363,6 +362,6 @@ export default function Family() {
           </button>
         </form>
       </div>
-    </div>
+    </section>
   );
 }

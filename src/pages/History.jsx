@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
+import { formatMoney } from '../utils/currency';
 import { Link } from 'react-router-dom';
 import { History as HistoryIcon, Image as ImageIcon, Settings } from 'lucide-react';
 
 export default function History() {
-  const { currentUser, familyMembers } = useAuth();
+  const { currentUser, familyMembers, currency } = useAuth();
   const [bills, setBills] = useState([]);
   const [vehicles, setVehicles] = useState({});
   const [loading, setLoading] = useState(true);
@@ -46,7 +47,7 @@ export default function History() {
         <h2 style={{ margin: 0 }}>Bill History</h2>
       </div>
 
-      <div className="glass-panel" style={{ marginBottom: '1.5rem', background: 'rgba(59, 130, 246, 0.1)', border: '1px solid var(--primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="glass-panel" style={{ marginBottom: '1.5rem', background: 'rgba(59, 130, 246, 0.1)', border: '1px solid var(--primary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
           <h4 style={{ margin: '0 0 0.5rem 0' }}>Update Old Data</h4>
           <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-secondary)' }}>You can now mark your older bills as Full Tank or Partial to improve efficiency calculation.</p>
@@ -81,7 +82,7 @@ export default function History() {
                 {bills.map(bill => (
                   <tr key={bill.id} style={{ borderBottom: '1px solid var(--surface-border)' }}>
                     <td style={{ padding: '1rem' }}>{new Date(bill.datetime).toLocaleString()}</td>
-                    <td style={{ padding: '1rem' }}>{vehicles[bill.vehicleId] || 'Unknown'}</td>
+                    <td style={{ padding: '1rem' }}>{vehicles[bill.vehicleId] || 'Deleted vehicle'}</td>
                     <td style={{ padding: '1rem' }}>
                       {bill.isFullTank === undefined || bill.isFullTank ? (
                         <span style={{ color: 'var(--accent)', fontWeight: 'bold' }}>Full Tank</span>
@@ -90,7 +91,7 @@ export default function History() {
                       )}
                     </td>
                     <td style={{ padding: '1rem' }}>{bill.liters} L</td>
-                    <td style={{ padding: '1rem' }}>${bill.cost}</td>
+                    <td style={{ padding: '1rem' }}>{formatMoney(bill.cost, currency)}</td>
                     <td style={{ padding: '1rem' }}>{bill.totalDistance}</td>
                     <td style={{ padding: '1rem' }}>
                       {bill.receiptUrl ? (

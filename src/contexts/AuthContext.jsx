@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut } from 'firebase/auth';
+import { DEFAULT_CURRENCY } from '../utils/currency';
 import { auth, googleProvider, db, browserPopupRedirectResolver } from '../firebase';
 import { 
   doc, 
@@ -21,7 +22,13 @@ export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [currentUserData, setCurrentUserData] = useState(null);
   const [familyData, setFamilyData] = useState(null);
-  const [familyMembers, setFamilyMembers] = useState([]);
+  const [familyMembers, setFamilyMembersState] = useState([]);
+  // Keep the same array while its contents are unchanged: pages refetch when it changes
+  const setFamilyMembers = useCallback((next) => {
+    setFamilyMembersState((prev) => (
+      prev.length === next.length && prev.every((uid, i) => uid === next[i]) ? prev : next
+    ));
+  }, []);
   const [loading, setLoading] = useState(true);
 
   async function signInWithGoogle() {
@@ -43,10 +50,15 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
-    setCurrentUserData(null);
-    setFamilyData(null);
-    setFamilyMembers([]);
+    // onAuthStateChanged clears the user and family state
     return signOut(auth);
+  }
+
+  // The family shares its bills, so it shares one display currency
+  async function setCurrency(code) {
+    const id = currentUserData?.familyId || currentUser?.uid;
+    if (!id) throw new Error("User not authenticated.");
+    await updateDoc(doc(db, 'families', id), { currency: code });
   }
 
   // Join an existing family by Family ID
@@ -72,7 +84,12 @@ export function AuthProvider({ children }) {
       throw new Error("This family has reached the maximum limit of 10 members.");
     }
 
-    // 1. Remove current user from previous family if in one
+    // 1. Add to the target family first, so a failure leaves the user where they were
+    await updateDoc(targetFamilyRef, {
+      members: arrayUnion(currentUser.uid)
+    });
+
+    // 2. Remove current user from previous family if in one
     if (activeFamilyId) {
       const prevFamilyRef = doc(db, 'families', activeFamilyId);
       try {
@@ -83,11 +100,6 @@ export function AuthProvider({ children }) {
         console.warn("Could not remove from previous family:", err);
       }
     }
-
-    // 2. Add current user to target family
-    await updateDoc(targetFamilyRef, {
-      members: arrayUnion(currentUser.uid)
-    });
 
     // 3. Update user profile
     const userDocRef = doc(db, 'users', currentUser.uid);
@@ -135,8 +147,12 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let unsubscribeUserSnapshot = null;
     let unsubscribeFamilySnapshot = null;
+    let subscribedFamilyId = null;
+    let generation = 0; // guards against setup finishing after the user changed
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      const current = ++generation;
+      subscribedFamilyId = null;
       // Clean up any existing Firestore listeners
       if (unsubscribeUserSnapshot) {
         unsubscribeUserSnapshot();
@@ -203,6 +219,8 @@ export function AuthProvider({ children }) {
             }
           }
 
+          if (current !== generation) return;
+
           // Safe fallback for family members array
           setFamilyMembers([user.uid]);
 
@@ -215,6 +233,8 @@ export function AuthProvider({ children }) {
               const currentFamilyId = uData.familyId || user.uid;
 
               // Setup or update realtime listener for family document
+              if (subscribedFamilyId === currentFamilyId) return;
+              subscribedFamilyId = currentFamilyId;
               if (unsubscribeFamilySnapshot) {
                 unsubscribeFamilySnapshot();
               }
@@ -240,6 +260,7 @@ export function AuthProvider({ children }) {
 
         } catch (err) {
           console.error("Error setting up user/family data:", err);
+          if (current !== generation) return;
           setFamilyMembers([user.uid]);
         }
       } else {
@@ -248,22 +269,30 @@ export function AuthProvider({ children }) {
         setFamilyMembers([]);
       }
 
-      setLoading(false);
+      if (current === generation) setLoading(false);
     });
 
     return () => {
+      generation++;
       unsubscribeAuth();
       if (unsubscribeUserSnapshot) unsubscribeUserSnapshot();
       if (unsubscribeFamilySnapshot) unsubscribeFamilySnapshot();
     };
-  }, []);
+  }, [setFamilyMembers]);
+
+  const members = useMemo(
+    () => (familyMembers.length > 0 ? familyMembers : currentUser ? [currentUser.uid] : []),
+    [familyMembers, currentUser]
+  );
 
   const value = {
     currentUser,
     currentUserData,
     familyData,
     familyId: currentUserData?.familyId || currentUser?.uid || null,
-    familyMembers: familyMembers.length > 0 ? familyMembers : (currentUser ? [currentUser.uid] : []),
+    familyMembers: members,
+    currency: familyData?.currency || DEFAULT_CURRENCY,
+    setCurrency,
     signInWithGoogle,
     signInWithGoogleRedirect,
     logout,

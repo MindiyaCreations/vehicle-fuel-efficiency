@@ -2,11 +2,11 @@ import { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, addDoc, getDocs, query, where } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Receipt, CheckCircle } from 'lucide-react';
 
 export default function BillEntry() {
-  const { currentUser, familyMembers } = useAuth();
+  const { currentUser, familyMembers, currency } = useAuth();
   const navigate = useNavigate();
   const [vehicles, setVehicles] = useState([]);
   
@@ -28,6 +28,7 @@ export default function BillEntry() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [vehiclesLoading, setVehiclesLoading] = useState(true);
 
   useEffect(() => {
     async function fetchVehicles() {
@@ -41,14 +42,25 @@ export default function BillEntry() {
         }));
         setVehicles(vehicleData);
         if (vehicleData.length > 0) {
-          setFormData(prev => ({ ...prev, vehicleId: vehicleData[0].id }));
+          setFormData(prev => (
+            vehicleData.some(v => v.id === prev.vehicleId) ? prev : { ...prev, vehicleId: vehicleData[0].id }
+          ));
         }
       } catch (err) {
         console.error("Error fetching vehicles:", err);
+        setError('Your vehicles could not be loaded. Check your connection and reload the page.');
+      } finally {
+        setVehiclesLoading(false);
       }
     }
     fetchVehicles();
   }, [currentUser, familyMembers]);
+
+  useEffect(() => {
+    if (!success) return undefined;
+    const timer = setTimeout(() => navigate('/history'), 2000);
+    return () => clearTimeout(timer);
+  }, [success, navigate]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -78,9 +90,6 @@ export default function BillEntry() {
       });
 
       setSuccess(true);
-      setTimeout(() => {
-        navigate('/history');
-      }, 2000);
     } catch (err) {
       setError('Failed to save bill. Please try again.');
       console.error(err);
@@ -119,11 +128,14 @@ export default function BillEntry() {
               className="form-input" 
               required
             >
-              {vehicles.length === 0 && <option value="">Loading vehicles...</option>}
+              {vehicles.length === 0 && <option value="">{vehiclesLoading ? 'Loading vehicles...' : 'No vehicles yet'}</option>}
               {vehicles.map(v => (
                 <option key={v.id} value={v.id}>{v.name} ({v.model})</option>
               ))}
             </select>
+            {!vehiclesLoading && vehicles.length === 0 && !error && (
+              <p className="muted-sm"><Link to="/settings/vehicles" style={{ color: 'var(--primary)' }}>Add a vehicle in Settings</Link> first.</p>
+            )}
           </div>
 
           <div className="form-group">
@@ -143,7 +155,8 @@ export default function BillEntry() {
               <label className="form-label">Fuel (Liters)</label>
               <input 
                 type="number" 
-                step="0.01"
+                step="any"
+                min="0.01"
                 name="liters" 
                 value={formData.liters} 
                 onChange={handleInputChange} 
@@ -154,9 +167,11 @@ export default function BillEntry() {
             </div>
             
             <div className="form-group">
-              <label className="form-label">Cost</label>
+              <label className="form-label">Cost ({currency})</label>
               <input 
                 type="number" 
+                step="0.01"
+                min="0"
                 name="cost" 
                 value={formData.cost} 
                 onChange={handleInputChange} 
@@ -169,9 +184,11 @@ export default function BillEntry() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div className="form-group">
-              <label className="form-label">Odometer Reading (Distance)</label>
+              <label className="form-label">Odometer (km)</label>
               <input 
                 type="number" 
+                step="any"
+                min="0"
                 name="totalDistance" 
                 value={formData.totalDistance} 
                 onChange={handleInputChange} 
@@ -226,7 +243,7 @@ export default function BillEntry() {
             type="submit" 
             className="btn btn-primary" 
             style={{ width: '100%', marginTop: '1rem' }}
-            disabled={loading}
+            disabled={loading || vehicles.length === 0}
           >
             {loading ? 'Saving...' : 'Save Bill'}
           </button>
