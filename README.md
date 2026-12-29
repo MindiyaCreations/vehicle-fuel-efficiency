@@ -6,6 +6,22 @@
 
 ---
 
+## Screenshots
+
+**Dashboard** — fleet totals, per-vehicle compliance cards, and fuel-trend charts.
+
+![Dashboard](images/dashboard.png)
+
+![Analytics charts](images/analytics.png)
+
+| Digital Fuel Pass | Add a fill-up | Bill history |
+|---|---|---|
+| ![Fuel Pass](images/fuel-pass.png) | ![Add Bill](images/add-bill.png) | ![History](images/history.png) |
+
+<sub>Screenshots use sample data.</sub>
+
+---
+
 ## What it does
 
 A personal/family fuel log that turns fill-up receipts into useful numbers and charts.
